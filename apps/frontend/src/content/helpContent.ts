@@ -134,9 +134,10 @@ function buildEnglishHelpContent(context: HelpContentContext): HelpDialogContent
                 id: "notes-formatting",
                 title: "Formatting and grouping",
                 items: [
-                  "The toolbar provides bold, italic, underline, text color, copy, paste, clear formatting, undo, and redo.",
+                  "The toolbar provides bold, italic, underline, text color, cut, copy, paste, clear formatting, undo, and redo.",
                   "The toolbar is attached to the body editor. Its expanded or collapsed state stays consistent between the main panel and the same floating note.",
                   "Copy preserves supported rich-text styles and includes a plain-text fallback. Paste keeps supported incoming formatting instead of applying the toolbar’s currently selected style.",
+                  "Cut removes selected text after copying it with supported formatting. With no text selected, Cut leaves the note unchanged.",
                   "Create, rename, recolor, or delete groups, and use filters to control which notes are visible. Assigned groups add a colored border, side rail, and card texture.",
                 ],
               },
@@ -236,7 +237,7 @@ function buildEnglishHelpContent(context: HelpContentContext): HelpDialogContent
                 items: [
                   "Cmd/Ctrl+B, I, and U toggle bold, italic, and underline.",
                   "Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z handle undo and redo.",
-                  "Cmd/Ctrl+A, C, and V work inside note editing fields; supported formatting is preserved through rich-text copy and paste.",
+                  "Cmd/Ctrl+A, X, C, and V work inside note editing fields; supported formatting is preserved through rich-text cut, copy, and paste.",
                 ],
               },
               {
@@ -448,9 +449,10 @@ function buildChineseHelpContent(context: HelpContentContext): HelpDialogContent
                 id: "notes-formatting",
                 title: "格式与分组",
                 items: [
-                  "工具栏提供粗体、斜体、下划线、文字颜色、复制、粘贴、清除格式、撤销和重做。",
+                  "工具栏提供粗体、斜体、下划线、文字颜色、剪切、复制、粘贴、清除格式、撤销和重做。",
                   "工具栏与正文编辑器连为一体；同一张 note 在主面板和悬浮窗口中的展开或折叠状态保持一致。",
                   "复制会保留受支持的富文本样式并同时提供纯文本备用内容；粘贴会保留传入的受支持格式，不会套用工具栏当前选中的样式。",
+                  "剪切会先保留受支持的格式并复制所选文字，再删除所选文字；没有选中文字时不会修改 note。",
                   "可以创建、重命名、改色或删除分组，并使用筛选控制可见 notes；已分组卡片会显示彩色边框、侧边色轨和卡片纹理。",
                 ],
               },
@@ -550,7 +552,7 @@ function buildChineseHelpContent(context: HelpContentContext): HelpDialogContent
                 items: [
                   "Cmd/Ctrl+B、I、U 分别切换粗体、斜体和下划线。",
                   "Cmd/Ctrl+Z 与 Cmd/Ctrl+Shift+Z 分别执行撤销和重做。",
-                  "Cmd/Ctrl+A、C、V 可在 note 编辑区域使用；富文本复制和粘贴会保留受支持的格式。",
+                  "Cmd/Ctrl+A、X、C、V 可在 note 编辑区域使用；富文本剪切、复制和粘贴会保留受支持的格式。",
                 ],
               },
               {

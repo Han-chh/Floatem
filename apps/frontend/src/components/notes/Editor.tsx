@@ -75,9 +75,11 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
   const [editor] = useState(() => withColorMark(withHistory(withReact(createEditor()))));
   const [initialValue] = useState(() => cloneNoteContent(content));
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const cutPendingRef = useRef(false);
   const [toolbarState, setToolbarState] = useState<{
     activeColor: string | null;
     activeFormats: Record<TextFormat, boolean>;
+    canCut: boolean;
     canRedo: boolean;
     canUndo: boolean;
   }>({
@@ -89,6 +91,7 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
     },
     canRedo: false,
     canUndo: false,
+    canCut: false,
   });
   const [pendingTextColor, setPendingTextColor] = useState<string | null>(null);
   const [isColorPaletteOpen, setIsColorPaletteOpen] = useState(false);
@@ -114,6 +117,7 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
     },
     canRedo: editor.history.redos.length > 0,
     canUndo: editor.history.undos.length > 0,
+    canCut: Boolean(getSelectedPlainText(editor)),
   });
   const syncToolbarState = (activeColorOverride?: string | null) => {
     setToolbarState({
@@ -221,6 +225,38 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
 
     insertPastedContent(clipboardContent);
   };
+  const deleteCutSelection = (selection: Range) => {
+    HistoryEditor.withNewBatch(editor, () => {
+      Transforms.select(editor, selection);
+      Transforms.delete(editor);
+    });
+    syncToolbarState();
+    restoreEditorFocus();
+  };
+  const handleCut = async () => {
+    if (cutPendingRef.current || !editor.selection || Range.isCollapsed(editor.selection)) {
+      return;
+    }
+
+    const contentToCut = getCopyContent("selection");
+    if (!contentToCut.text) {
+      return;
+    }
+
+    const selection = structuredClone(editor.selection);
+    const documentBeforeCut = editor.children;
+    cutPendingRef.current = true;
+    try {
+      const copied = await writeRichTextToClipboard(contentToCut);
+      // Clipboard writes are asynchronous. Keep any edits made while waiting,
+      // and only remove text after the clipboard confirms a successful write.
+      if (copied && rootRef.current?.isConnected && editor.children === documentBeforeCut) {
+        deleteCutSelection(selection);
+      }
+    } finally {
+      cutPendingRef.current = false;
+    }
+  };
   const insertPastedContent = ({ html, text }: RichTextClipboardContent) => {
     const richText = html ? deserializeRichTextFromHtml(html) : [];
     const contentToInsert = richText.length > 0 ? richText : text ? plainTextToRichText(text) : [];
@@ -295,6 +331,7 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
           activeFormats={toolbarState.activeFormats}
           canRedo={toolbarState.canRedo}
           canUndo={toolbarState.canUndo}
+          canCut={toolbarState.canCut}
           attached={attachedToolbar}
           instant={instantToolbar}
           isColorPaletteOpen={isColorPaletteOpen}
@@ -302,6 +339,7 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
           onClearFormatting={handleClearFormatting}
           onCloseColorPalette={() => setIsColorPaletteOpen(false)}
           onCopy={() => void handleCopy("selection-or-all")}
+          onCut={() => void handleCut()}
           onPaste={() => void handlePaste()}
           onPreviewColor={handlePreviewColor}
           onRedo={handleRedo}
@@ -374,6 +412,22 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
               void handlePaste();
             }
           }}
+          onCut={(event) => {
+            event.preventDefault();
+            if (isNativeFloatemHost()) {
+              void handleCut();
+              return;
+            }
+
+            const contentToCut = getCopyContent("selection");
+            if (!editor.selection || !contentToCut.text || cutPendingRef.current) {
+              return;
+            }
+
+            event.clipboardData.setData("text/plain", contentToCut.text);
+            event.clipboardData.setData("text/html", contentToCut.html);
+            deleteCutSelection(editor.selection);
+          }}
           onKeyDown={(event) => {
             const historyAction = getTextHistoryHotkey(event);
 
@@ -414,6 +468,11 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
             if (isPrimaryShortcut(event, "v")) {
               event.preventDefault();
               void handlePaste();
+            }
+
+            if (isPrimaryShortcut(event, "x")) {
+              event.preventDefault();
+              void handleCut();
             }
           }}
           className={`${NOTE_EDITOR_INPUT_CLASS} ${attachedToolbar ? "note-editor-input-attached" : ""}`}
@@ -458,6 +517,7 @@ export function ReadOnlyEditorPreview({ content }: { content: Descendant[] }) {
         }}
         canRedo={false}
         canUndo={false}
+        canCut={false}
         attached
         instant
         isColorPaletteOpen={false}
@@ -465,6 +525,7 @@ export function ReadOnlyEditorPreview({ content }: { content: Descendant[] }) {
         onClearFormatting={() => {}}
         onCloseColorPalette={() => {}}
         onCopy={() => {}}
+        onCut={() => {}}
         onPaste={() => {}}
         onPreviewColor={() => {}}
         onRedo={() => {}}

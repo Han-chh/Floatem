@@ -13,6 +13,7 @@ import {
   ChevronUpIcon,
   ClearIcon,
   CopyIcon,
+  CutIcon,
   ItalicIcon,
   PaletteIcon,
   PasteIcon,
@@ -24,7 +25,7 @@ import { ColorPickerPopover } from "./ColorPickerPopover";
 import { TEXT_COLOR_PRESETS, TEXT_FORMAT_SHORTCUTS, TEXT_HISTORY_SHORTCUTS, type TextFormat } from "./textFormatting";
 
 type ToolbarItem = {
-  action?: "clear" | "color" | "copy" | "paste" | "redo" | "undo";
+  action?: "clear" | "color" | "copy" | "cut" | "paste" | "redo" | "undo";
   activeTone?: string;
   disabled?: boolean;
   format?: TextFormat;
@@ -40,6 +41,7 @@ type ToolbarProps = {
   activeFormats: Record<TextFormat, boolean>;
   canRedo: boolean;
   canUndo: boolean;
+  canCut: boolean;
   attached?: boolean;
   instant?: boolean;
   isColorPaletteOpen: boolean;
@@ -47,6 +49,7 @@ type ToolbarProps = {
   onClearFormatting: () => void;
   onCloseColorPalette: () => void;
   onCopy: () => void;
+  onCut: () => void;
   onPaste: () => void;
   onPreviewColor: (color: string) => void;
   onRedo: () => void;
@@ -63,12 +66,14 @@ export function Toolbar({
   attached = false,
   canRedo,
   canUndo,
+  canCut,
   instant = false,
   isColorPaletteOpen,
   onApplyColor,
   onClearFormatting,
   onCloseColorPalette,
   onCopy,
+  onCut,
   onPaste,
   onPreviewColor,
   onRedo,
@@ -115,6 +120,14 @@ export function Toolbar({
       label: t.notes.color,
       icon: PaletteIcon,
       tone: "text-[#2853C7] bg-[rgba(47,107,255,0.10)]",
+    },
+    {
+      action: "cut",
+      disabled: !canCut,
+      label: t.notes.cut,
+      icon: CutIcon,
+      shortcut: "Cmd+X",
+      tone: "text-[#8752C8] bg-[rgba(159,101,255,0.12)]",
     },
     {
       action: "copy",
@@ -167,6 +180,11 @@ export function Toolbar({
 
     if (action === "copy") {
       onCopy();
+      return;
+    }
+
+    if (action === "cut") {
+      onCut();
       return;
     }
 

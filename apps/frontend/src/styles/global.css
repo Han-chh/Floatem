@@ -1230,9 +1230,9 @@
 
   .note-toolbar-grid {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: 4px 3px;
     min-width: 0;
   }
 
@@ -1253,7 +1253,7 @@
   .note-toolbar-attached--expanded {
     width: 100%;
     min-height: 36px;
-    padding: 5px 8px;
+    padding: 5px 6px;
     border-bottom-width: 0;
     border-radius: 18px 18px 0 0;
   }

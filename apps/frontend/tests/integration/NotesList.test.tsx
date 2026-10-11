@@ -281,6 +281,7 @@ describe("NotesList", () => {
     expect(italicButton).toHaveAttribute("data-tooltip", "Italic Cmd+I");
     expect(underlineButton).toHaveAttribute("data-tooltip", "Underline Cmd+U");
     expect(screen.getByRole("button", { name: "Copy" })).toHaveAttribute("data-tooltip", "Copy Cmd+C");
+    expect(screen.getByRole("button", { name: "Cut" })).toHaveAttribute("data-tooltip", "Cut Cmd+X");
     expect(screen.getByRole("button", { name: "Undo" })).toHaveAttribute("data-tooltip", "Undo Cmd+Z");
     expect(screen.getByRole("button", { name: "Redo" })).toHaveAttribute("data-tooltip", "Redo Cmd+Shift+Z");
     expect(screen.getByRole("button", { name: "Paste" })).toHaveAttribute("data-tooltip", "Paste Cmd+V");
@@ -379,6 +380,112 @@ describe("NotesList", () => {
         expect(latestEditor).toHaveTextContent("Native bridge paste");
       });
 
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it.each(["button", "cmd", "ctrl", "event"])("cuts selected rich text through the native bridge using %s and supports undo/redo", async (trigger) => {
+    const bridge = installNativeBridge();
+    const user = userEvent.setup();
+    useNotesStore.getState().initialize([
+      createNoteCard({
+        id: "note-cut",
+        title: "Cut",
+        content: [{ type: "paragraph", children: [{ text: "Rich", bold: true }, { text: " text", color: "#2F6BFF" }] }],
+      }),
+    ]);
+    render(<NotesList />);
+
+    try {
+      const note = screen.getByTestId("note-card");
+      const editor = within(note).getAllByRole("textbox")[1]!;
+      const cutButton = within(note).getByRole("button", { name: "Cut" });
+      // jsdom does not expose contenteditable state used by Slate's event guard.
+      Object.defineProperty(editor, "isContentEditable", { value: true });
+      expect(cutButton).toHaveAttribute("aria-disabled", "true");
+      fireEvent.keyDown(editor, { key: "x", metaKey: true });
+      expect(bridge.writeClipboardRichText).not.toHaveBeenCalled();
+      expect(editor).toHaveTextContent("Rich text");
+
+      fireEvent.keyDown(editor, { key: "a", metaKey: true });
+      await waitFor(() => expect(cutButton).toHaveAttribute("aria-disabled", "false"));
+      if (trigger === "button") {
+        await user.click(cutButton);
+      } else if (trigger === "event") {
+        fireEvent.cut(editor);
+      } else {
+        fireEvent.keyDown(editor, { key: "x", metaKey: trigger === "cmd", ctrlKey: trigger === "ctrl" });
+      }
+      await waitFor(() => {
+        expect(bridge.writeClipboardRichText).toHaveBeenCalledTimes(1);
+        expect(bridge.writeClipboardRichText).toHaveBeenLastCalledWith(
+          '<p><strong>Rich</strong><span style="color: #2F6BFF"> text</span></p>', "Rich text",
+        );
+        expect(editor).not.toHaveTextContent("Rich text");
+        expect(useNotesStore.getState().cards[0]!.content).toMatchObject([{ type: "paragraph", children: [{ text: "" }] }]);
+      });
+      await user.click(within(note).getByRole("button", { name: "Undo" }));
+      await waitFor(() => {
+        expect(editor.querySelector("strong")).toHaveTextContent("Rich");
+        expect(editor.querySelector("span[style*='color']")).toHaveTextContent("text");
+      });
+      await user.click(within(note).getByRole("button", { name: "Redo" }));
+      await waitFor(() => expect(editor).not.toHaveTextContent("Rich text"));
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("retains selected text when every clipboard write fails", async () => {
+    const bridge = installNativeBridge();
+    userEvent.setup();
+    bridge.writeClipboardRichText.mockRejectedValue(new Error("Clipboard unavailable"));
+    bridge.writeClipboardText.mockRejectedValue(new Error("Clipboard unavailable"));
+    const browserWrite = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("Permission denied"));
+    useNotesStore.getState().initialize([
+      createNoteCard({ id: "cut-failed", content: [{ type: "paragraph", children: [{ text: "Keep this" }] }] }),
+    ]);
+    render(<NotesList />);
+
+    try {
+      const editor = screen.getByTestId("note-card").querySelector('[data-action="note-rich-editor"]')!;
+      Object.defineProperty(editor, "isContentEditable", { value: true });
+      fireEvent.keyDown(editor, { key: "a", metaKey: true });
+      fireEvent.keyDown(editor, { key: "x", metaKey: true });
+      await waitFor(() => expect(browserWrite).toHaveBeenCalled());
+      expect(editor).toHaveTextContent("Keep this");
+      expect(screen.getByRole("button", { name: "Undo" })).toHaveAttribute("aria-disabled", "true");
+    } finally {
+      browserWrite.mockRestore();
+      bridge.restore();
+    }
+  });
+
+  it("retains edits made during a pending cut and ignores duplicate cut requests", async () => {
+    const bridge = installNativeBridge();
+    let finishWrite!: () => void;
+    bridge.writeClipboardRichText.mockImplementation(() => new Promise<void>((resolve) => { finishWrite = resolve; }));
+    useNotesStore.getState().initialize([
+      createNoteCard({ id: "cut-pending", content: [{ type: "paragraph", children: [{ text: "Original" }] }] }),
+    ]);
+    render(<NotesList />);
+
+    try {
+      const editor = screen.getByTestId("note-card").querySelector('[data-action="note-rich-editor"]')!;
+      Object.defineProperty(editor, "isContentEditable", { value: true });
+      fireEvent.keyDown(editor, { key: "a", metaKey: true });
+      fireEvent.keyDown(editor, { key: "x", metaKey: true });
+      fireEvent.keyDown(editor, { key: "x", metaKey: true });
+      expect(bridge.writeClipboardRichText).toHaveBeenCalledTimes(1);
+      expect(editor).toHaveTextContent("Original");
+      fireEvent.paste(editor, { clipboardData: { getData: (type: string) => type === "text/plain" ? "New edit" : "" } });
+      await waitFor(() => expect(editor).toHaveTextContent("New edit"));
+      finishWrite();
+      await waitFor(() => expect(useNotesStore.getState().cards[0]!.content).toMatchObject([
+        { children: [{ text: "New edit" }] },
+      ]));
+      expect(editor).toHaveTextContent("New edit");
     } finally {
       bridge.restore();
     }

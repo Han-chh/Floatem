@@ -262,6 +262,17 @@ export function ImagePlusIcon(props: IconProps) {
   );
 }
 
+export function CutIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="m8.1 8.1 12.9 12.9" />
+      <path d="m8.1 15.9 12.9-12.9" />
+    </BaseIcon>
+  );
+}
+
 export function CopyIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>

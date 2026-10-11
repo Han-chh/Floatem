@@ -78,6 +78,7 @@ type MessageCatalog = {
     collapse: string;
     color: string;
     copy: string;
+    cut: string;
     createGroup: string;
     createGroupTitle: string;
     delete: string;
@@ -473,6 +474,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       collapse: "Collapse note",
       color: "Color",
       copy: "Copy",
+      cut: "Cut",
       createGroup: "Create group",
       createGroupTitle: "Create group",
       delete: "Delete note",
@@ -867,6 +869,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       collapse: "折叠笔记",
       color: "颜色",
       copy: "复制",
+      cut: "剪切",
       createGroup: "创建分组",
       createGroupTitle: "创建分组",
       delete: "删除笔记",
