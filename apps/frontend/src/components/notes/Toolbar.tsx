@@ -325,7 +325,7 @@ export function Toolbar({
                   }
                 : undefined
             }
-            className={`group relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] border border-[rgba(213,198,180,0.86)] shadow-[0_5px_10px_rgba(61,49,34,0.05)] transition-[background-color,border-color,color,box-shadow] ${
+            className={`group relative inline-flex h-6 w-6 min-w-0 shrink items-center justify-center rounded-[8px] border border-[rgba(213,198,180,0.86)] shadow-[0_5px_10px_rgba(61,49,34,0.05)] transition-[background-color,border-color,color,box-shadow] ${
               isActive && activeTone ? activeTone : tone
             } ${
               disabled ? "opacity-45 saturate-75" : ""
@@ -376,7 +376,7 @@ export function Toolbar({
                 toggleCollapsed();
               }
         }
-        className={`note-toolbar-toggle relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] border shadow-[0_5px_10px_rgba(61,49,34,0.06)] transition-colors ${
+        className={`note-toolbar-toggle relative inline-flex h-6 w-6 min-w-0 shrink items-center justify-center rounded-[8px] border shadow-[0_5px_10px_rgba(61,49,34,0.06)] transition-colors ${
           isCollapsed
             ? "border-[rgba(123,92,250,0.38)] bg-[rgba(123,92,250,0.13)] text-[#5D44D4]"
             : "border-[rgba(213,198,180,0.86)] bg-white/72 text-[#665B50]"
