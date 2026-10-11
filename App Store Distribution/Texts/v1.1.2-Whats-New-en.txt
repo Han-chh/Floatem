@@ -1,0 +1,4 @@
+This update improves note editing:
+• Cut selected text with the new Cut button or Command + X while preserving rich-text formatting.
+• All formatting controls, including the collapse button, now appear on a single row.
+• Undo cut operations. Content stays intact when no text is selected or the clipboard write fails.

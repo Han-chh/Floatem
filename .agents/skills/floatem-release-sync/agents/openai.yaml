@@ -1,0 +1,6 @@
+interface:
+  display_name: "Floatem Release Sync"
+  short_description: "Verify Floatem builds and synchronize website releases"
+  default_prompt: "Use $floatem-release-sync to prepare and publish a Floatem release with matching website information."
+policy:
+  allow_implicit_invocation: true

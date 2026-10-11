@@ -89,7 +89,7 @@ pnpm macos:test
 
 The Xcode suite avoids initializing production services or touching the real App Group when hosted by XCTest.
 
-## 1.1.0 Archive and export
+## 1.1.2 Archive and export
 
 Use this workflow for the current release candidate:
 
@@ -103,12 +103,12 @@ xcodebuild archive \
   -scheme Floatem \
   -configuration Release \
   -destination 'generic/platform=macOS' \
-  -archivePath "$HOME/Library/Developer/Xcode/Archives/<date>/Floatem 1.1.0 (68).xcarchive" \
+  -archivePath "$HOME/Library/Developer/Xcode/Archives/<date>/Floatem 1.1.2 (70).xcarchive" \
   -allowProvisioningUpdates
 
 xcodebuild -exportArchive \
-  -archivePath "$HOME/Library/Developer/Xcode/Archives/<date>/Floatem 1.1.0 (68).xcarchive" \
-  -exportPath build/AppStoreExport/Floatem-1.1.0-68 \
+  -archivePath "$HOME/Library/Developer/Xcode/Archives/<date>/Floatem 1.1.2 (70).xcarchive" \
+  -exportPath build/AppStoreExport/Floatem-1.1.2-70 \
   -exportOptionsPlist apps/mac-host/ExportOptions.plist \
   -allowProvisioningUpdates
 ```
