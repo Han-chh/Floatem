@@ -249,7 +249,7 @@ describe("NotesList", () => {
     const editor = container.querySelector(".note-editor-input");
 
     expect(editor).toBeInTheDocument();
-    expect(editor).toHaveClass("surface-field", "min-h-[76px]", "px-3", "py-3", "text-[12.25px]", "leading-[1.6]");
+    expect(editor).toHaveClass("surface-field", "px-3", "py-3", "text-[14px]", "leading-[1.6]");
     expect(container.querySelector(".note-editor-input + span")).not.toBeInTheDocument();
   });
 
@@ -322,6 +322,39 @@ describe("NotesList", () => {
       await waitFor(() => {
         expect(editor).toHaveTextContent("Version one");
       });
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("supports title select, copy, cut, paste, undo and redo shortcuts", async () => {
+    const bridge = installNativeBridge();
+    useNotesStore.getState().initialize([createNoteCard({ id: "title-shortcuts", title: "First title" })]);
+    render(<NotesList />);
+    try {
+      const title = screen.getByPlaceholderText("Untitled note") as HTMLTextAreaElement;
+      title.focus();
+      fireEvent.keyDown(title, { key: "a", metaKey: true });
+      expect(title.selectionStart).toBe(0);
+      expect(title.selectionEnd).toBe(11);
+      fireEvent.keyDown(title, { key: "c", metaKey: true });
+      await waitFor(() => expect(bridge.writeClipboardText).toHaveBeenCalledWith("First title"));
+      bridge.clipboard.value = "Replacement";
+      fireEvent.keyDown(title, { key: "v", metaKey: true });
+      await waitFor(() => expect(title).toHaveValue("Replacement"));
+      fireEvent.keyDown(title, { key: "z", metaKey: true });
+      expect(title).toHaveValue("First title");
+      fireEvent.keyDown(title, { key: "z", metaKey: true, shiftKey: true });
+      expect(title).toHaveValue("Replacement");
+      fireEvent.change(title, { target: { value: "Edited" } });
+      fireEvent.keyDown(title, { key: "z", metaKey: true });
+      expect(title).toHaveValue("Replacement");
+      title.setSelectionRange(0, 7);
+      fireEvent.keyDown(title, { key: "x", metaKey: true });
+      await waitFor(() => expect(title).toHaveValue("ment"));
+      expect(bridge.writeClipboardText).toHaveBeenLastCalledWith("Replace");
+      fireEvent.keyDown(title, { key: "z", metaKey: true });
+      expect(title).toHaveValue("Replacement");
     } finally {
       bridge.restore();
     }

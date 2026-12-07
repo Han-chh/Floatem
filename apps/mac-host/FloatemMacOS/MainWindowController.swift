@@ -133,6 +133,19 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         panel.standardWindowButton(.zoomButton)?.isHidden = false
         panel.minSize = Self.minimumPanelSize
         panel.contentViewController = webViewController
+        #if FLOATEM_DEBUG_ISOLATED
+        if let windowFrameView = panel.contentView?.superview {
+            let debugBadge = DebugBadge()
+            debugBadge.translatesAutoresizingMaskIntoConstraints = false
+            windowFrameView.addSubview(debugBadge, positioned: .above, relativeTo: nil)
+            NSLayoutConstraint.activate([
+                debugBadge.trailingAnchor.constraint(equalTo: windowFrameView.trailingAnchor),
+                debugBadge.topAnchor.constraint(equalTo: windowFrameView.topAnchor),
+                debugBadge.widthAnchor.constraint(equalToConstant: 90),
+                debugBadge.heightAnchor.constraint(equalToConstant: 90),
+            ])
+        }
+        #endif
         installOverlayObservers()
 
         hotKeyAgentManager.onRegistrationStateChanged = { [weak self] state in
@@ -1001,6 +1014,12 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
     func hideMainWindowFromBridge() {
         hideMainWindow()
+    }
+
+    func reloadApplicationFromBridge() {
+        DispatchQueue.main.async { [weak self] in
+            self?.reloadApplicationInterface()
+        }
     }
 
     func toggleMainWindowFromBridge() {

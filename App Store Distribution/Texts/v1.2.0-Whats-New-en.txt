@@ -1,0 +1,4 @@
+• Settings now use compact grouped rows with clearer descriptions and remember your position when you return.
+• A more spacious editing area, clearer text hierarchy, and note editors that grow with their content.
+• Note titles support select all, copy, cut, paste, undo, and redo shortcuts; the context menu adds Hide and Reload.
+• Improved window focus, long-text pasting, and card text selection.

@@ -21,6 +21,12 @@
     background-color: transparent !important;
   }
 
+  html,
+  body,
+  #root {
+    overflow: clip;
+  }
+
   body {
     margin: 0;
     background: var(--base-bg);
@@ -226,7 +232,7 @@
     flex-direction: column;
     --floatem-content-padding: 14px;
     border-radius: var(--panel-radius);
-    overflow: hidden;
+    overflow: clip;
     padding: 14px;
   }
 
@@ -593,12 +599,12 @@
 
   .first-level-action {
     border-color: var(--theme-border);
-    background: color-mix(in srgb, var(--theme-card-start) 82%, transparent);
+    background: transparent;
   }
 
   .first-level-action--danger {
     border-color: var(--theme-action-border);
-    background: color-mix(in srgb, var(--theme-action-soft) 58%, var(--theme-card-start));
+    background: transparent;
   }
 
   .settings-scroll-region [class*="text-[#2853C7]"],
@@ -1084,6 +1090,17 @@
 
   .note-group-card-rail {
     z-index: 5;
+  }
+
+  /* Card chrome is draggable, not text. Keep selection inside the editors. */
+  .note-card {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .note-card :is(.note-title-input, .note-editor-input, .note-editor-input *) {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   .note-card-header-grid {

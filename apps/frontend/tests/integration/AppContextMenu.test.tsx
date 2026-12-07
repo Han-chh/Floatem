@@ -25,11 +25,42 @@ describe("AppContextMenu", () => {
     render(<AppContextMenu />);
     fireEvent.contextMenu(document.body, { clientX: 120, clientY: 160 });
 
-    expect(screen.getByRole("menu", { name: "Floatem actions" })).toHaveClass("w-[136px]", "rounded-[12px]", "p-1");
+    expect(screen.getByRole("menu", { name: "Floatem actions" })).toHaveClass("w-[232px]", "rounded-[12px]", "p-1");
     const quitItem = screen.getByRole("menuitem", { name: "Quit Floatem" });
     expect(quitItem).toHaveClass("min-h-8", "text-[11.5px]", "px-2.5", "py-1.5");
     await user.click(quitItem);
     expect(quitApplication).toHaveBeenCalledOnce();
+  });
+
+  it("shows the registered summon shortcut and macOS menu shortcuts", () => {
+    window.floatemHost = { platform: "macos", loadAllData: vi.fn() } as unknown as NonNullable<typeof window.floatemHost>;
+    useSettingsStore.setState({ language: "en", hotkey: "Ctrl+Space", hotkeyRegistrationState: { shortcut: "Option+Shift+Space", registration: "registered" } });
+    render(<AppContextMenu />);
+    fireEvent.contextMenu(document.body, { clientX: 120, clientY: 160 });
+    expect(screen.getByText("Option+Shift+Space")).toBeInTheDocument();
+    expect(screen.getByText("⌘R")).toBeInTheDocument();
+    expect(screen.getByText("⌘Q")).toBeInTheDocument();
+  });
+
+  it("hides the panel and reloads through the native bridge", async () => {
+    const hideWindow = vi.fn(async () => {});
+    const reloadApplication = vi.fn(async () => {});
+    window.floatemHost = {
+      loadAllData: vi.fn(), hideWindow, reloadApplication, quitApplication: vi.fn(async () => {}),
+    } as unknown as NonNullable<typeof window.floatemHost>;
+    useSettingsStore.setState({ language: "en" });
+    const user = userEvent.setup();
+    render(<AppContextMenu />);
+
+    fireEvent.contextMenu(document.body, { clientX: 120, clientY: 160 });
+    await user.click(screen.getByRole("menuitem", { name: "Hide Floatem" }));
+    expect(hideWindow).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    fireEvent.contextMenu(document.body, { clientX: 120, clientY: 160 });
+    await user.click(screen.getByRole("menuitem", { name: "Reload Interface" }));
+    expect(reloadApplication).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
   it("keeps an editor focused while the context menu is open", () => {

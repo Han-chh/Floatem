@@ -361,7 +361,7 @@ function TodoRowBody({
         <div className="todo-row-text">
           <div className="relative min-w-0">
             <p
-              className={`wrap-anywhere pr-1 text-[12.5px] font-semibold leading-[1.32] ${
+              className={`wrap-anywhere pr-1 text-[14px] font-semibold leading-[1.4] ${
                 todo.done ? "text-[rgba(136,141,137,0.92)]" : "text-[var(--dark-text)]"
               }`}
             >

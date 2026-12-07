@@ -70,6 +70,7 @@ protocol FloatemNativeBridgeHandling: AnyObject {
     func writeClipboardText(_ text: String)
     func writeClipboardRichText(_ html: String, plainText: String)
     func hideMainWindowFromBridge()
+    func reloadApplicationFromBridge()
     func toggleMainWindowFromBridge()
     func minimizeMainWindowFromBridge()
     func maximizeMainWindowFromBridge()

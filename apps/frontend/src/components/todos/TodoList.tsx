@@ -1306,10 +1306,10 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
   );
 
   return (
-    <section className="cq-module flex h-full min-h-0 flex-col gap-2.5">
+    <section className="cq-module flex h-full min-h-0 flex-col gap-2">
       <motion.div
         data-no-window-drag="true"
-        className="paper-button relative mx-1 mt-1 flex w-[calc(100%-0.5rem)] flex-col items-start gap-0.5 overflow-hidden rounded-[20px] border-[rgba(193,214,220,0.58)] bg-[linear-gradient(135deg,rgba(255,251,246,0.9),rgba(240,249,249,0.82)_48%,rgba(255,248,239,0.86))] px-2.5 py-2 text-left shadow-[0_12px_24px_rgba(61,49,34,0.085),inset_0_1px_0_rgba(255,255,255,0.72)]"
+        className="paper-button relative mx-1 mt-1 flex w-[calc(100%-0.5rem)] flex-col items-start gap-0.5 overflow-hidden rounded-[20px] border-[rgba(193,214,220,0.58)] bg-[linear-gradient(135deg,rgba(255,251,246,0.9),rgba(240,249,249,0.82)_48%,rgba(255,248,239,0.86))] px-2.5 py-1 text-left shadow-[0_12px_24px_rgba(61,49,34,0.085),inset_0_1px_0_rgba(255,255,255,0.72)]"
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         whileHover={{ y: -1.5, scale: 1.005 }}
@@ -1330,7 +1330,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
           data-guide="todo-calendar"
           data-tooltip={t.todos.openCalendar}
           data-tooltip-placement="bottom"
-          className={`relative z-10 grid min-h-[72px] w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-[15px] px-2 py-2 text-left outline-none transition-colors hover:bg-[rgba(255,255,255,0.34)] focus-visible:ring-2 focus-visible:ring-[rgba(47,107,255,0.32)] ${
+          className={`relative z-10 grid min-h-[52px] w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-[15px] px-2 py-2 text-left outline-none transition-colors hover:bg-[rgba(255,255,255,0.34)] focus-visible:ring-2 focus-visible:ring-[rgba(47,107,255,0.32)] ${
             isAllDoneCelebrating ? "todo-all-done-cheer" : ""
           }`}
           onClick={() => setIsCalendarOpen(true)}
@@ -1339,7 +1339,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
             <span className="block font-display text-[20px] font-semibold leading-none tracking-normal text-[var(--brown-strong)]">
               {selectedDateKey.replace(/-/g, ".")}
             </span>
-            <span className="mt-1.5 block truncate text-[11.5px] font-semibold leading-4 text-[var(--muted)]">
+            <span className="mt-1 block truncate text-[12px] font-semibold leading-4 text-[var(--muted)]">
               {formatTimeInTimeZone(clock, timeZone, timeFormat)} · {formatDateKeyLong(selectedDateKey, locale)}
             </span>
           </span>
@@ -1503,7 +1503,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
         <form
           ref={formRef}
           data-guide="todo-quick-add"
-          className="paper-card relative overflow-visible rounded-[18px] px-2.5 py-2"
+          className="paper-card relative overflow-visible rounded-[18px] px-2.5 py-1.5"
           onSubmit={handleSubmit}
         >
           <label htmlFor="todo-input" className="sr-only">
@@ -1550,7 +1550,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
               }}
               onKeyDown={handleDraftKeyDown}
               placeholder={t.todos.quickAddPlaceholder}
-              className="textarea-reset surface-field wrap-anywhere min-h-[42px] min-w-0 rounded-[14px] px-3 py-2 text-[12px] font-medium leading-[1.35] text-[var(--dark-text)] outline-none placeholder:text-[10px] placeholder:leading-[1.25] placeholder:text-[var(--muted)]"
+              className="textarea-reset surface-field wrap-anywhere min-h-[48px] min-w-0 rounded-[14px] px-3 py-2 text-[14px] font-medium leading-[1.35] text-[var(--dark-text)] outline-none placeholder:text-[12px] placeholder:leading-[1.25] placeholder:text-[var(--muted)]"
             />
             <div className="flex items-center justify-end">
               <motion.button

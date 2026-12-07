@@ -167,6 +167,8 @@ type MessageCatalog = {
     categoryThemeTitle: string;
     applicationContextMenu: string;
     contextMenuQuitApplication: string;
+    contextMenuHide: string;
+    contextMenuReload: string;
     changeShortcut: string;
     currentShortcut: string;
     dataScopeBody: string;
@@ -562,6 +564,8 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       categoryThemeTitle: "Theme",
       applicationContextMenu: "Floatem actions",
       contextMenuQuitApplication: "Quit Floatem",
+      contextMenuHide: "Hide Floatem",
+      contextMenuReload: "Reload Interface",
       changeShortcut: "Change",
       currentShortcut: "Current shortcut",
       dataScopeBody: "Notes, todos, groups, reminders, preferences, and floating-card positions are stored in Floatem’s local app data directory and auto-saved after edits.",
@@ -957,6 +961,8 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       categoryThemeTitle: "主题",
       applicationContextMenu: "Floatem 操作",
       contextMenuQuitApplication: "退出 Floatem",
+      contextMenuHide: "隐藏 Floatem",
+      contextMenuReload: "重新加载界面",
       changeShortcut: "更改",
       currentShortcut: "当前快捷键",
       dataScopeBody: "便签、待办、分组、提醒、偏好设置和悬浮卡片位置均保存在 Floatem 的本地应用数据目录中，并在修改后自动保存。",

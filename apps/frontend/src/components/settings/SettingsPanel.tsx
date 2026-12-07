@@ -68,10 +68,8 @@ function OptionButton({
     <motion.button
       type="button"
       data-tooltip={typeof children === "string" ? children : undefined}
-      className={`flex min-w-0 items-center justify-between gap-3 rounded-[18px] border px-4 py-3 text-left text-[13px] font-semibold ${
-        selected
-          ? "border-[rgba(47,107,255,0.18)] bg-[rgba(47,107,255,0.10)] text-[#2853C7]"
-          : "border-[rgba(213,198,180,0.9)] bg-white/88 text-[var(--dark-text)]"
+      className={`flex min-w-0 items-center justify-between gap-3 px-1 py-2.5 text-left text-[13px] font-semibold ${
+        selected ? "text-[#2853C7]" : "text-[var(--dark-text)]"
       }`}
       whileHover={{ y: -2, scale: 1.01 }}
       whileTap={{ scale: 0.985 }}
@@ -165,12 +163,12 @@ function SettingSection({
   children: ReactNode;
 }) {
   return (
-    <section className="paper-card w-full rounded-[24px] p-4">
-      <div className="mb-3 min-w-0">
+    <section className="w-full min-w-0 border-b-2 border-[var(--theme-border)] pb-4 last:border-0">
+      <div className="mb-2 min-w-0 px-1">
         <h3 className="font-display text-[17px] font-semibold tracking-normal text-[var(--brown-strong)]">
           {title}
         </h3>
-        {description ? <p className="mt-1 text-[12px] leading-6 text-[var(--muted)]">{description}</p> : null}
+        {description ? <p className="mt-1 text-[12px] leading-[1.5] text-[var(--muted)]">{description}</p> : null}
       </div>
       {children}
     </section>
@@ -191,22 +189,18 @@ function SettingRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="surface-field w-full rounded-[20px] px-4 py-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          {icon ? (
-            <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-[rgba(47,107,255,0.08)] text-[#2853C7]">
-              {icon}
-            </span>
-          ) : null}
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-[var(--brown-strong)]">{title}</p>
-            {description ? <p className="mt-1 text-[12px] leading-6 text-[var(--muted)]">{description}</p> : null}
-          </div>
-        </div>
-        {action ? <div className="flex justify-end">{action}</div> : null}
+    <div className="settings-row w-full min-w-0 px-1 py-3">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {icon ? (
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--theme-action-soft)] text-[var(--brown-strong)]">
+            {icon}
+          </span>
+        ) : null}
+        <p className="min-w-0 flex-1 text-[13px] font-semibold leading-5 text-[var(--brown-strong)]">{title}</p>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
-      {children ? <div className="mt-3">{children}</div> : null}
+      {description ? <p className="mt-1.5 text-[12px] leading-[1.5] text-[var(--muted)]">{description}</p> : null}
+      {children ? <div className="mt-2">{children}</div> : null}
     </div>
   );
 }
@@ -231,20 +225,20 @@ function CategoryButton({
       type="button"
       data-guide-settings-category={guideId}
       data-tooltip={title}
-      className="paper-card group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[24px] p-4 text-left"
+      className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-[var(--theme-border)] px-1 py-3 text-left last:border-0"
       whileHover={{ y: -2, scale: 1.006 }}
       whileTap={{ scale: 0.99 }}
       onClick={onClick}
     >
-      <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-[rgba(47,107,255,0.10)] text-[#2853C7]">
+      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--theme-action-soft)] text-[var(--brown-strong)]">
         {icon}
       </span>
       <span className="min-w-0">
         <span className="block text-[14px] font-semibold text-[var(--brown-strong)]">{title}</span>
-        <span className="mt-1 block text-[12px] leading-5 text-[var(--muted)]">{description}</span>
-        {meta ? <span className="mt-2 block text-[11px] font-medium leading-5 text-[var(--muted)]">{meta}</span> : null}
+        <span className="mt-0.5 block text-[12px] leading-[1.4] text-[var(--muted)]">{description}</span>
+        {meta ? <span className="mt-0.5 block text-[11px] font-medium leading-4 text-[var(--muted)]">{meta}</span> : null}
       </span>
-      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[rgba(213,198,180,0.8)] bg-white/78 text-[var(--muted)] transition-colors group-hover:text-[#2853C7]">
+      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-[var(--muted)] transition-colors group-hover:text-[#2853C7]">
         <ChevronDownIcon className="-rotate-90" size={16} />
       </span>
     </motion.button>
@@ -272,9 +266,9 @@ function FirstLevelAction({
 
   return (
     <div
-      className={`first-level-action rounded-[24px] border px-4 py-4 ${danger ? "first-level-action--danger" : ""}`}
+      className={`first-level-action border-b border-[var(--theme-border)] px-1 py-3 ${danger ? "first-level-action--danger" : ""}`}
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <div className="min-w-0">
           <p className={`text-[13px] font-semibold ${danger ? "text-[var(--theme-action-text)]" : "text-[var(--brown-strong)]"}`}>
             {title}
@@ -337,6 +331,8 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const setEnableReminderSound = useSettingsStore((state) => state.setEnableReminderSound);
   const restoreDefaults = useSettingsStore((state) => state.restoreDefaults);
   const scrollRegionRef = useRef<HTMLDivElement | null>(null);
+  const homeScrollPositionRef = useRef(0);
+  const restoreHomeScrollRef = useRef(false);
   const [activeCategory, setActiveCategory] = useState<SettingsCategoryId | null>(null);
   const [categoryDirection, setCategoryDirection] = useState<TransitionDirection>(1);
   const [capturedShortcut, setCapturedShortcut] = useState<string | null>(null);
@@ -360,7 +356,9 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   useAutoDismissFeedback(systemFeedback, setSystemFeedback);
 
   useEffect(() => {
-    scrollRegionRef.current?.scrollTo({ top: 0 });
+    if (activeCategory && scrollRegionRef.current) {
+      scrollRegionRef.current.scrollTop = 0;
+    }
   }, [activeCategory]);
 
   useEffect(() => {
@@ -478,7 +476,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
         icon: <NotebookPenIcon size={18} />,
         title: t.settings.categoryAboutTitle,
         description: t.settings.categoryAboutDescription,
-        meta: `${t.settings.appVersionTitle} ${__FLOATEM_VERSION__}`,
+        meta: `${t.settings.appVersionTitle} ${__FLOATEM_VERSION__}${window.__FLOATEM_DEBUG_BUILD__ ? " Debug" : ""}`,
       },
     ],
     [enableReminderSound, hotkey, language, t, theme, timeZone, transitionStyle],
@@ -489,11 +487,14 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const categoryMotion = getSettingsMenuMotionConfig(transitionStyle, animationSpeed);
 
   const openCategory = (category: SettingsCategoryId) => {
+    homeScrollPositionRef.current = scrollRegionRef.current?.scrollTop ?? 0;
+    restoreHomeScrollRef.current = false;
     setCategoryDirection(1);
     setActiveCategory(category);
   };
 
   const closeCategory = () => {
+    restoreHomeScrollRef.current = true;
     setCategoryDirection(-1);
     setActiveCategory(null);
   };
@@ -709,7 +710,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
       <div
         ref={scrollRegionRef}
         data-testid="settings-scroll-region"
-        className="settings-scroll-region paper-scroll relative h-full overflow-y-auto px-5 pb-5 pt-5"
+        className="settings-scroll-region paper-scroll relative h-full overflow-y-auto px-3 pb-4 pt-4"
         style={categoryMotion.sceneStyle}
       >
         <ThemeAtmosphere scrollRootRef={scrollRegionRef} />
@@ -775,7 +776,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
                 </div>
               </div>
 
-              <div className="grid w-full gap-4 pb-2">
+              <div className="grid w-full gap-3 pb-2">
                 {activeCategory === "general" ? (
                   <GeneralSettings
                     language={language}
@@ -840,6 +841,12 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
           ) : (
             <motion.div
               key="settings-home"
+              onAnimationComplete={() => {
+                if (restoreHomeScrollRef.current && scrollRegionRef.current) {
+                  scrollRegionRef.current.scrollTop = homeScrollPositionRef.current;
+                  restoreHomeScrollRef.current = false;
+                }
+              }}
               custom={categoryDirection}
               variants={categoryMotion.variants}
               initial="initial"
@@ -879,7 +886,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
                 </motion.button>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-0">
                 {showHotkeyConflictWarning ? (
                   <PersistentHotkeyConflictWarning
                     shortcut={hotkeyRegistrationState.shortcut}
@@ -939,7 +946,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
               role="dialog"
               aria-modal="true"
               aria-label={t.settings.dialogTitle}
-              className="paper-panel w-full max-w-[420px] rounded-[28px] p-5 shadow-[0_30px_60px_rgba(30,25,21,0.2)]"
+              className="paper-panel max-h-full w-full max-w-[420px] overflow-y-auto rounded-[28px] p-5 shadow-[0_30px_60px_rgba(30,25,21,0.2)]"
               initial={{ opacity: 0, scale: 0.96, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 10 }}
@@ -1079,43 +1086,13 @@ function ThemeChoice({
       type="button"
       aria-pressed={selected}
       data-guide-theme={theme}
-      className={`group overflow-hidden rounded-[20px] border p-2.5 text-left ${
-        selected ? "border-[var(--border-strong)] shadow-[0_0_0_3px_var(--theme-selection-ring)]" : "border-[var(--theme-border)]"
-      }`}
-      style={{ background: preview.background }}
-      whileHover={{ y: -2, scale: 1.008 }}
-      whileTap={{ scale: 0.985 }}
+      className={`flex w-full items-center gap-3 px-1 py-2.5 text-left ${selected ? "text-[var(--brown-strong)]" : "text-[var(--muted)]"}`}
+      whileTap={{ scale: 0.99 }}
       onClick={onClick}
     >
-      <span className="relative block overflow-hidden rounded-[15px] border border-white/40 p-3" style={{ background: preview.surface }}>
-        {theme === "afterglow" ? (
-          <>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-7 -right-6 h-16 w-16 rounded-full blur-xl"
-              style={{ background: "rgba(224,101,112,0.42)" }}
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-7 left-2 h-12 w-24 rotate-[-12deg] rounded-full blur-lg"
-              style={{ background: "linear-gradient(90deg,rgba(237,181,79,.5),rgba(227,105,101,.42),rgba(145,105,170,.38),rgba(112,166,184,.4))" }}
-            />
-            <span aria-hidden="true" className="pointer-events-none absolute right-10 top-2 text-[13px] leading-none text-[#d99d42] drop-shadow-[0_0_5px_rgba(221,168,94,.45)]">✦</span>
-            <span aria-hidden="true" className="pointer-events-none absolute right-7 top-7 text-[8px] leading-none text-[#a57db8]">✦</span>
-          </>
-        ) : null}
-        <span className="mb-5 flex items-center justify-between">
-          <span className="h-2.5 w-12 rounded-full opacity-70" style={{ background: preview.text }} />
-          <span
-            data-testid={`theme-swatch-${theme}`}
-            className="h-5 w-5 rounded-full"
-            style={{ background: preview.accent }}
-          />
-        </span>
-        <span className="block text-[12px] font-semibold" style={{ color: preview.text }}>
-          {getThemeLabel(theme, t)}
-        </span>
-      </span>
+      <span data-testid={`theme-swatch-${theme}`} className="h-7 w-7 shrink-0 rounded-full border border-white/70" style={{ background: preview.accent }} />
+      <span className="min-w-0 flex-1 text-[13px] font-semibold">{getThemeLabel(theme, t)}</span>
+      {selected ? <CircleCheckBigIcon size={16} /> : null}
     </motion.button>
   );
 }
@@ -1132,7 +1109,7 @@ function ThemeSettings({
 
   return (
     <SettingSection title={t.settings.themeManualTitle} description={t.settings.themeManualBody}>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid gap-0">
         {themes.map((candidate) => (
           <ThemeChoice
             key={candidate}
@@ -1279,7 +1256,7 @@ function TimeZoneSettings({
   return (
     <SettingSection title={t.settings.timeZoneTitle} description={t.settings.timeZoneSubtitle}>
       <div className="grid gap-3">
-        <div className="surface-field rounded-[20px] px-4 py-3">
+        <div className="min-w-0 px-1 py-2">
           <div className="flex flex-col items-start gap-3">
             <div className="flex min-w-0 items-start gap-3">
               <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-[rgba(47,107,255,0.08)] text-[#2853C7]">
@@ -1306,21 +1283,11 @@ function TimeZoneSettings({
             </motion.button>
           </div>
 
-          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[16px] border border-[rgba(213,198,180,0.78)] bg-white/76 px-3 py-3">
-            <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-[var(--brown-strong)]">{t.settings.timeFormatTitle}</p>
-              <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">
-                {timeFormat === "24h" ? t.settings.timeFormat24Body : t.settings.timeFormat12Body}
-              </p>
-            </div>
-            <div className="flex justify-end">
-              <ToggleButton
-                enabled={timeFormat === "24h"}
-                tooltip={t.settings.timeFormatTitle}
-                onClick={() => setTimeFormat(timeFormat === "24h" ? "12h" : "24h")}
-              />
-            </div>
-          </div>
+          <SettingRow
+            title={t.settings.timeFormatTitle}
+            description={timeFormat === "24h" ? t.settings.timeFormat24Body : t.settings.timeFormat12Body}
+            action={<ToggleButton enabled={timeFormat === "24h"} tooltip={t.settings.timeFormatTitle} onClick={() => setTimeFormat(timeFormat === "24h" ? "12h" : "24h")} />}
+          />
 
           <div ref={timeZoneMenuRef} className="relative mt-3">
             <p className="mb-1 block text-[11px] font-semibold text-[var(--muted)]" id="floatem-time-zone-label">
@@ -1452,9 +1419,9 @@ function ShortcutSettings({
       </SettingSection>
 
       <SettingSection title={t.settings.backgroundActivityTitle} description={t.settings.backgroundActivityBody}>
-        <div className="surface-field w-full rounded-[20px] px-4 py-3">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-            <div className="flex min-w-0 items-center gap-3">
+        <div className="w-full min-w-0 px-1 py-2">
+          <div className="flex min-w-0 flex-col items-stretch gap-2">
+            <div className="flex min-w-0 items-start gap-2">
               <span
                 aria-hidden="true"
                 className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
@@ -1478,7 +1445,7 @@ function ShortcutSettings({
               type="button"
               data-no-window-drag="true"
               data-tooltip={t.settings.backgroundActivityOpenSettings}
-              className="paper-button paper-button-secondary inline-flex shrink-0 items-center justify-center rounded-[14px] px-3 py-2 text-[12px] font-semibold"
+              className="paper-button paper-button-secondary inline-flex self-start items-center justify-center rounded-[10px] px-3 py-2 text-[12px] font-semibold"
               whileHover={{ y: -1.5, scale: 1.01 }}
               whileTap={{ scale: 0.985 }}
               onClick={openBackgroundActivitySettings}
@@ -1635,7 +1602,7 @@ function NotificationSettings({
       </SettingSection>
 
       <SettingSection title={t.settings.notificationPermissionTitle} description={t.settings.notificationPermissionBody}>
-        <div className="rounded-[20px] border border-[rgba(213,198,180,0.72)] bg-[rgba(255,252,248,0.78)] p-3">
+        <div className="px-1 py-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="min-w-0 text-[12px] leading-6 text-[var(--muted)]">{t.settings.notificationPermissionBody}</p>
             <motion.button
@@ -1651,10 +1618,13 @@ function NotificationSettings({
                 : t.settings.notificationOpenSettingsButton}
             </motion.button>
           </div>
-          <ol className="mt-3 space-y-1.5 pl-4 text-[11px] leading-5 text-[var(--muted)]">
-            <li>{t.settings.notificationPermissionStepOne}</li>
-            <li>{t.settings.notificationPermissionStepTwo}</li>
-            <li>{t.settings.notificationPermissionStepThree}</li>
+          <ol className="mt-3 space-y-2 text-[12px] leading-5 text-[var(--muted)]">
+            {[t.settings.notificationPermissionStepOne, t.settings.notificationPermissionStepTwo, t.settings.notificationPermissionStepThree].map((step, index) => (
+              <li key={step} className="flex items-start gap-2.5">
+                <span aria-hidden="true" className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--theme-action-soft)] text-[10px] font-bold text-[var(--brown-strong)]">{index + 1}</span>
+                <span className="min-w-0">{step}</span>
+              </li>
+            ))}
           </ol>
         </div>
         {notificationFeedback ? (
@@ -1665,7 +1635,7 @@ function NotificationSettings({
       </SettingSection>
 
       <SettingSection title={t.settings.reminderTestTitle} description={t.settings.reminderTestBody}>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[rgba(213,198,180,0.88)] bg-white/84 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-2">
           <p className="text-[12px] leading-6 text-[var(--muted)]">{t.settings.reminderTestBody}</p>
           <motion.button
             type="button"
@@ -1692,7 +1662,7 @@ function AboutFloatemSettings() {
         <div className="grid gap-3">
           <div
             data-testid="about-brand-block"
-            className="overflow-hidden rounded-[24px] border border-[rgba(213,198,180,0.9)] bg-[linear-gradient(145deg,rgba(255,255,255,0.92),rgba(255,246,236,0.84))] px-5 py-5 shadow-[0_14px_28px_rgba(61,49,34,0.08)]"
+            className="px-1 py-3"
           >
             <p className="font-display text-[25px] font-semibold tracking-[-0.045em] text-[var(--brown-strong)]">
               {floatemBranding.displayName}
@@ -1701,7 +1671,7 @@ function AboutFloatemSettings() {
               {floatemBranding.slogan}
             </p>
             <div className="mt-4 space-y-1 text-[11.5px] leading-5 text-[var(--muted)]">
-              <p>Version {__FLOATEM_VERSION__} (Build {__FLOATEM_BUILD__})</p>
+              <p>Version {__FLOATEM_VERSION__}{window.__FLOATEM_DEBUG_BUILD__ ? " Debug" : ""} (Build {__FLOATEM_BUILD__})</p>
             </div>
           </div>
           <SettingRow icon={<NotebookPenIcon size={15} />} title={t.settings.aboutNotesTitle} description={t.settings.aboutNotesBody} />

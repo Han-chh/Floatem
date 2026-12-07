@@ -205,6 +205,7 @@ export type HostBridge<TLoadAllResult, TNotes, TTodos, TSettings> = {
   showWindow: () => Promise<void>;
   hideWindow: () => Promise<void>;
   toggleWindow: () => Promise<void>;
+  reloadApplication?: () => Promise<void>;
   setAlwaysOnTop: (enabled: boolean) => Promise<void>;
   showDragPreview: (payload: DragPreviewPayload) => Promise<void>;
   hideDragPreview: () => Promise<void>;

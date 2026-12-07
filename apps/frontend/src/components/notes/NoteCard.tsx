@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react
 import { formatCompactEditedLabel, useI18n } from "../../lib/i18n";
 import { resolveNoteAccentColor, resolveNoteGroup, type NoteCard as NoteCardModel } from "../../lib/models";
 import { syncTextareaHeight } from "../../lib/resizeTextarea";
+import { isPrimaryShortcut } from "../../lib/isPrimaryShortcut";
+import { readPlainTextFromClipboard, writePlainTextToClipboard } from "../../lib/plainTextClipboard";
 import { useNotesStore } from "../../store/notesStore";
 import { ChevronsUpDownIcon, PushPinIcon, Trash2Icon, XIcon } from "../icons/AppIcons";
 import { Editor, ReadOnlyEditorPreview } from "./Editor";
@@ -107,6 +109,79 @@ function NoteCardBody({
   const { t } = useI18n();
   const isInteractive = !preview;
   const isDockAction = actionVariant === "dock";
+  const titleHistory = useRef<{ current: string; undo: string[]; redo: string[] }>({
+    current: note.title, undo: [], redo: [],
+  });
+
+  useEffect(() => {
+    if (titleHistory.current.current !== note.title) {
+      titleHistory.current = { current: note.title, undo: [], redo: [] };
+    }
+  }, [note.id, note.title]);
+
+  const updateTitle = (value: string, element: HTMLTextAreaElement) => {
+    const history = titleHistory.current;
+    if (value !== history.current) {
+      history.undo.push(history.current);
+      if (history.undo.length > 100) history.undo.shift();
+      history.current = value;
+      history.redo = [];
+    }
+    onUpdateTitle?.(value, element);
+  };
+
+  const handleTitleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    const element = event.currentTarget;
+    if (isPrimaryShortcut(event, "a")) {
+      event.preventDefault();
+      element.select();
+    } else if (isPrimaryShortcut(event, "c")) {
+      event.preventDefault();
+      void writePlainTextToClipboard(element.value.slice(element.selectionStart, element.selectionEnd));
+    } else if (isPrimaryShortcut(event, "x")) {
+      event.preventDefault();
+      const start = element.selectionStart;
+      const end = element.selectionEnd;
+      const original = element.value;
+      if (start === end) return;
+      void writePlainTextToClipboard(original.slice(start, end)).then((copied) => {
+        if (!copied || !element.isConnected || element.value !== original) return;
+        updateTitle(original.slice(0, start) + original.slice(end), element);
+        requestAnimationFrame(() => {
+          if (document.activeElement === element) element.setSelectionRange(start, start);
+          syncTextareaHeight(element);
+        });
+      });
+    } else if (isPrimaryShortcut(event, "v")) {
+      event.preventDefault();
+      const start = element.selectionStart;
+      const end = element.selectionEnd;
+      const original = element.value;
+      void readPlainTextFromClipboard().then((text) => {
+        if (!text || !element.isConnected || document.activeElement !== element || element.value !== original) return;
+        updateTitle(original.slice(0, start) + text + original.slice(end), element);
+        requestAnimationFrame(() => {
+          if (document.activeElement === element) element.setSelectionRange(start + text.length, start + text.length);
+          syncTextareaHeight(element);
+        });
+      });
+    } else if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      const history = titleHistory.current;
+      const source = event.shiftKey ? history.redo : history.undo;
+      const destination = event.shiftKey ? history.undo : history.redo;
+      const value = source.pop();
+      if (value === undefined) return;
+      destination.push(history.current);
+      history.current = value;
+      onUpdateTitle?.(value, element);
+      requestAnimationFrame(() => {
+        if (document.activeElement === element) element.setSelectionRange(value.length, value.length);
+        syncTextareaHeight(element);
+      });
+    }
+  };
 
   return (
     <>
@@ -153,7 +228,7 @@ function NoteCardBody({
           <div className="note-card-title-row">
             <div className="note-card-title-block" data-floating-note-edit-region="true">
               {preview ? (
-                <div className="surface-field wrap-anywhere min-h-[40px] rounded-[17px] px-3 py-2 text-[13px] font-semibold leading-[1.35] tracking-[-0.02em] text-[var(--dark-text)]">
+                <div className="surface-field wrap-anywhere min-h-[40px] rounded-[17px] px-3 py-2 text-[16px] font-bold leading-[1.35] tracking-[-0.01em] text-[#211d19]">
                   {note.title || t.notes.untitled}
                 </div>
               ) : (
@@ -164,11 +239,12 @@ function NoteCardBody({
                   data-action="note-title"
                   rows={1}
                   value={note.title}
-                  onChange={(event) => onUpdateTitle?.(event.currentTarget.value, event.currentTarget)}
+                  onChange={(event) => updateTitle(event.currentTarget.value, event.currentTarget)}
+                  onKeyDown={handleTitleKeyDown}
                   onInput={(event) => syncTextareaHeight(event.currentTarget)}
                   onPointerDown={(event) => event.stopPropagation()}
                   placeholder={t.notes.untitled}
-                  className="note-title-input textarea-reset surface-field wrap-anywhere min-h-[40px] w-full rounded-[17px] px-3 py-2 text-[13px] font-semibold leading-[1.35] tracking-[-0.02em] text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
+                  className="note-title-input textarea-reset surface-field wrap-anywhere min-h-[40px] w-full rounded-[17px] px-3 py-2 text-[16px] font-bold leading-[1.35] tracking-[-0.01em] text-[#211d19] outline-none placeholder:text-[var(--muted)]"
                 />
               )}
             </div>
@@ -316,7 +392,7 @@ export function NoteCardPreview({
     <div
       data-card-grouped={hasAssignedGroup}
       data-note-grouped={hasAssignedGroup}
-      className="content-card-classic paper-card cq-card relative overflow-hidden rounded-[28px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))]"
+      className="content-card-classic note-card paper-card cq-card relative overflow-hidden rounded-[28px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))]"
       style={{
         ...getNoteGroupStyle(accentColor, hasAssignedGroup),
         background: getNoteCardSurface(accentColor, hasAssignedGroup),
@@ -384,7 +460,7 @@ export function FloatingNoteCard({
         data-note-card-id={note.id}
         data-card-grouped={hasAssignedGroup}
         data-note-grouped={hasAssignedGroup}
-        className="content-card-classic paper-card cq-card relative overflow-hidden rounded-[28px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))] shadow-[0_18px_36px_rgba(61,49,34,0.10)] cursor-grab active:cursor-grabbing"
+        className="content-card-classic note-card paper-card cq-card relative overflow-hidden rounded-[28px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))] shadow-[0_18px_36px_rgba(61,49,34,0.10)] cursor-grab active:cursor-grabbing"
         style={{
           ...getNoteGroupStyle(accentColor, hasAssignedGroup),
           background: getNoteCardSurface(accentColor, hasAssignedGroup),
@@ -509,7 +585,7 @@ export function NoteCard({ note, onDelete, dropPreview = false, dockInsertionEdg
         data-card-grouped={hasAssignedGroup}
         data-note-grouped={hasAssignedGroup}
         data-dragging={isDragging}
-        className={`content-card-classic paper-card cq-card mx-1 relative overflow-hidden rounded-[28px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))] shadow-[0_18px_36px_rgba(61,49,34,0.10)] cursor-grab active:cursor-grabbing ${
+        className={`content-card-classic note-card paper-card cq-card mx-1 relative overflow-hidden rounded-[28px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))] shadow-[0_18px_36px_rgba(61,49,34,0.10)] cursor-grab active:cursor-grabbing ${
           isDragging ? "border-transparent bg-transparent shadow-none" : ""
         }`}
       >

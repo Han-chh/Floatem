@@ -86,7 +86,7 @@ export function PanelShell({
   };
 
   return (
-    <main className="floatem-content-surface h-screen overflow-hidden text-[13.5px] text-[var(--dark-text)]">
+    <main className="floatem-content-surface h-screen overflow-clip text-[13.5px] text-[var(--dark-text)]">
       <motion.div
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -94,7 +94,7 @@ export function PanelShell({
         className="h-full"
       >
         <div className="floatem-content cq-panel">
-          <div className="floatem-page-viewport relative h-full min-h-0 overflow-hidden" style={surfaceMotion.sceneStyle}>
+          <div className="floatem-page-viewport relative h-full min-h-0 overflow-clip" style={surfaceMotion.sceneStyle}>
             <AnimatePresence initial={false} mode={surfaceMotion.presenceMode} custom={pageDirection}>
               {showSettings ? (
                 <motion.div
@@ -116,7 +116,7 @@ export function PanelShell({
                       delay: getPanelChromeDelay(0.04),
                       ease: [0.22, 1, 0.36, 1],
                     }}
-                    className="paper-panel floatem-fill-panel relative h-full min-h-0 flex-1 overflow-hidden rounded-[32px] p-3"
+                    className="paper-panel floatem-fill-panel relative h-full min-h-0 flex-1 overflow-clip rounded-[32px] p-3"
                   >
                     <div className="theme-inset-surface relative h-full overflow-visible rounded-[26px]">
                       {settingsPanel}
@@ -141,12 +141,12 @@ export function PanelShell({
                     animate={{
                       opacity: 1,
                       y: 0,
-                      marginBottom: isHeaderCollapsed ? 4 : 8,
+                      marginBottom: isHeaderCollapsed ? 3 : 5,
                       marginLeft: isHeaderCollapsed ? 8 : 4,
                       marginRight: isHeaderCollapsed ? 8 : 4,
                       marginTop: isHeaderCollapsed ? 8 : 4,
-                      paddingBottom: isHeaderCollapsed ? 3 : 8,
-                      paddingTop: isHeaderCollapsed ? 3 : 8,
+                      paddingBottom: isHeaderCollapsed ? 2 : 4,
+                      paddingTop: isHeaderCollapsed ? 2 : 4,
                     }}
                     transition={{
                       duration: panelChromeDuration,
@@ -155,7 +155,7 @@ export function PanelShell({
                     }}
                     className="paper-panel overflow-hidden rounded-[24px] px-3"
                   >
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <AnimatePresence initial={false}>
                         {!isHeaderCollapsed ? (
                           <motion.div
@@ -166,7 +166,7 @@ export function PanelShell({
                             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                             className="overflow-hidden"
                           >
-                            <div className="space-y-1.5">
+                            <div className="space-y-1">
                               <div className="flex min-w-0 items-center justify-between gap-2.5">
                                 <div className="flex min-w-0 items-baseline gap-2.5">
                                   <p className="shrink-0 font-display text-[clamp(16px,4.5vw,19px)] font-semibold tracking-normal text-[var(--brown-strong)]">
@@ -182,7 +182,7 @@ export function PanelShell({
                                 >
                                   <span
                                     data-testid="help-action-slot"
-                                    className="relative mt-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center"
+                                    className="relative mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center"
                                   >
                                     <AnimatePresence>
                                       {isFirstLaunchHelpHintOpen ? (
@@ -237,7 +237,7 @@ export function PanelShell({
                                     data-guide="settings-open"
                                     data-tooltip={t.app.settings}
                                     data-tooltip-placement="bottom"
-                                    className="paper-icon-button mt-1.5 h-[30px] w-[30px] min-h-0 min-w-0 shrink-0 rounded-[11px]"
+                                    className="paper-icon-button mt-1 h-[30px] w-[30px] min-h-0 min-w-0 shrink-0 rounded-[11px]"
                                     whileHover={{ y: -1.5, scale: 1.02 }}
                                     whileTap={{ scale: 0.985 }}
                                     onClick={onToggleSettings}
@@ -266,7 +266,7 @@ export function PanelShell({
                           data-guide="navigation-fold"
                           data-tooltip={headerToggleLabel}
                           data-tooltip-placement="bottom"
-                          className="group relative mx-3 inline-flex h-[26px] w-[64px] min-h-0 shrink-0 items-center justify-center rounded-[12px] border border-[rgba(156,126,94,0.14)] bg-white/90 text-[var(--brown-strong)] shadow-[0_4px_12px_rgba(61,49,34,0.06),inset_0_1px_0_rgba(255,255,255,0.92)]"
+                          className="group relative mx-3 inline-flex h-[22px] w-[64px] min-h-0 shrink-0 items-center justify-center rounded-[12px] border border-[rgba(156,126,94,0.14)] bg-white/90 text-[var(--brown-strong)] shadow-[0_4px_12px_rgba(61,49,34,0.06),inset_0_1px_0_rgba(255,255,255,0.92)]"
                           whileHover={{
                             y: -1,
                             boxShadow: "0 8px 20px rgba(61,49,34,0.1), inset 0 1px 0 rgba(255,255,255,0.92)",
@@ -300,7 +300,7 @@ export function PanelShell({
                       delay: getPanelChromeDelay(0.06),
                       ease: [0.22, 1, 0.36, 1],
                     }}
-                    className="paper-panel floatem-fill-panel relative min-h-0 flex-1 overflow-hidden rounded-[32px] p-3"
+                    className="paper-panel floatem-fill-panel relative min-h-0 flex-1 overflow-clip rounded-[32px] p-3"
                   >
                     <div
                       data-testid="panel-scroll-region"

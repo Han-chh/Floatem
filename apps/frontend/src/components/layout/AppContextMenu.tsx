@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../../lib/i18n";
 import { getFloatemBridge, isNativeFloatemHost } from "../../lib/nativeBridge";
+import { useSettingsStore } from "../../store/settingsStore";
 
 type ContextMenuPosition = {
   x: number;
   y: number;
 };
 
-const MENU_WIDTH = 136;
-const MENU_HEIGHT = 40;
+const MENU_WIDTH = 232;
+const MENU_HEIGHT = 108;
 const VIEWPORT_MARGIN = 8;
 
 function clampMenuPosition(clientX: number, clientY: number): ContextMenuPosition {
@@ -22,6 +23,10 @@ function clampMenuPosition(clientX: number, clientY: number): ContextMenuPositio
 
 export function AppContextMenu() {
   const { t } = useI18n();
+  const configuredHotkey = useSettingsStore((state) => state.hotkey);
+  const registeredHotkey = useSettingsStore((state) => state.hotkeyRegistrationState?.shortcut);
+  const hotkey = registeredHotkey || configuredHotkey;
+  const isMac = getFloatemBridge().platform === "macos";
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState<ContextMenuPosition | null>(null);
   const nativeHost = isNativeFloatemHost();
@@ -68,10 +73,16 @@ export function AppContextMenu() {
     return null;
   }
 
-  const quitApplication = () => {
+  const runAction = (action: "hide" | "reload" | "quit") => {
     setPosition(null);
-    void getFloatemBridge().quitApplication().catch((error) => {
-      console.error("Floatem could not quit from its context menu.", error);
+    const bridge = getFloatemBridge();
+    if (action === "reload" && !bridge.reloadApplication) {
+      window.location.reload();
+      return;
+    }
+    const operation = action === "hide" ? bridge.hideWindow() : action === "reload" ? bridge.reloadApplication!() : bridge.quitApplication();
+    void operation.catch((error) => {
+      console.error(`Floatem could not ${action} from its context menu.`, error);
     });
   };
 
@@ -81,7 +92,7 @@ export function AppContextMenu() {
       role="menu"
       aria-label={t.settings.applicationContextMenu}
       data-no-window-drag="true"
-      className="fixed z-[220] w-[136px] rounded-[12px] border border-[rgba(213,198,180,0.94)] bg-[rgba(255,252,247,0.97)] p-1 shadow-[0_10px_24px_rgba(30,25,21,0.18)] backdrop-blur-xl"
+      className="fixed z-[220] w-[232px] max-w-[calc(100vw-16px)] rounded-[12px] border border-[rgba(213,198,180,0.94)] bg-[rgba(255,252,247,0.97)] p-1 shadow-[0_10px_24px_rgba(30,25,21,0.18)] backdrop-blur-xl"
       style={{ left: position.x, top: position.y }}
       initial={{ opacity: 0, scale: 0.96, y: -3 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -91,10 +102,29 @@ export function AppContextMenu() {
       <button
         type="button"
         role="menuitem"
-        className="flex min-h-8 w-full items-center rounded-[9px] px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-[#a84431] outline-none transition-colors hover:bg-[rgba(201,93,68,0.10)] focus-visible:bg-[rgba(201,93,68,0.12)]"
-        onClick={quitApplication}
+        className="flex min-h-8 w-full items-center justify-between gap-3 rounded-[9px] px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-[var(--dark-text)] outline-none hover:bg-[rgba(156,126,94,0.12)] focus-visible:bg-[rgba(156,126,94,0.12)]"
+        onClick={() => runAction("hide")}
       >
-        {t.settings.contextMenuQuitApplication}
+        <span>{t.settings.contextMenuHide}</span>
+        <span aria-hidden="true" className="shrink-0 text-[10px] font-medium text-[var(--muted)]">{hotkey}</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="flex min-h-8 w-full items-center justify-between gap-3 rounded-[9px] px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-[var(--dark-text)] outline-none hover:bg-[rgba(156,126,94,0.12)] focus-visible:bg-[rgba(156,126,94,0.12)]"
+        onClick={() => runAction("reload")}
+      >
+        <span>{t.settings.contextMenuReload}</span>
+        {isMac ? <span aria-hidden="true" className="shrink-0 font-medium text-[var(--muted)]">⌘R</span> : null}
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="flex min-h-8 w-full items-center justify-between gap-3 rounded-[9px] px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-[#a84431] outline-none transition-colors hover:bg-[rgba(201,93,68,0.10)] focus-visible:bg-[rgba(201,93,68,0.12)]"
+        onClick={() => runAction("quit")}
+      >
+        <span>{t.settings.contextMenuQuitApplication}</span>
+        {isMac ? <span aria-hidden="true" className="shrink-0 font-medium text-[var(--muted)]">⌘Q</span> : null}
       </button>
     </motion.div>,
     document.body,

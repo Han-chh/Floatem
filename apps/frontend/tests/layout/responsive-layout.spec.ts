@@ -344,7 +344,7 @@ for (const viewport of VIEWPORTS) {
       await panel.getByRole("button", { name: "All settings" }).click();
       await panel.getByRole("button", { name: /^About Floatem\b/ }).click();
       await expectWithinViewport(page, panel.getByRole("heading", { name: "About Floatem" }));
-      await expectWithinViewport(page, panel.getByRole("heading", { name: "Data scope" }));
+      await expectWithinViewport(page, panel.getByRole("heading", { name: "Data and privacy" }));
       await panel.getByRole("button", { name: "All settings" }).click();
       await expectWithinViewport(page, panel.getByRole("button", { name: "Restore defaults" }));
       await scrollRegion.evaluate((element) => {

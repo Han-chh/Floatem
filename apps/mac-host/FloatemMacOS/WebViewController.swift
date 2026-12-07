@@ -2,6 +2,7 @@ import AppKit
 import OSLog
 import WebKit
 
+
 @MainActor
 final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDelegate {
     private static let bridgeName = "floatemHost"
@@ -71,6 +72,12 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
         webView = WKWebView(frame: .zero, configuration: configuration)
 
         super.init(nibName: nil, bundle: nil)
+
+        #if FLOATEM_DEBUG_ISOLATED
+        userContentController.addUserScript(
+            WKUserScript(source: "window.__FLOATEM_DEBUG_BUILD__ = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
+        #endif
 
         scriptMessageProxy.owner = self
         installLanguageObserver()
@@ -659,6 +666,9 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
             case "hideWindow", "hidePanelWindow":
                 bridgeDelegate?.hideMainWindowFromBridge()
                 result = NSNull()
+            case "reloadApplication":
+                bridgeDelegate?.reloadApplicationFromBridge()
+                result = NSNull()
             case "toggleWindow":
                 bridgeDelegate?.toggleMainWindowFromBridge()
                 result = NSNull()
@@ -1168,6 +1178,9 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
         },
         toggleWindow() {
           return send("toggleWindow");
+        },
+        reloadApplication() {
+          return send("reloadApplication");
         },
         minimizeWindow() {
           return send("minimizeWindow");

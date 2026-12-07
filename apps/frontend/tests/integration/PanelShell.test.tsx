@@ -44,6 +44,18 @@ describe("PanelShell", () => {
     expect(useSettingsStore.getState().theme).toBe("afterglow");
   });
 
+  it("restores the settings index scroll position after returning from a category", async () => {
+    useSettingsStore.setState({ language: "en" });
+    const user = userEvent.setup();
+    render(<SettingsPanel onClose={vi.fn()} />);
+    const scrollRegion = screen.getByTestId("settings-scroll-region");
+    scrollRegion.scrollTop = 240;
+    await user.click(screen.getByRole("button", { name: /About Floatem/ }));
+    await waitFor(() => expect(scrollRegion.scrollTop).toBe(0));
+    await user.click(await screen.findByRole("button", { name: /All settings/i }));
+    await waitFor(() => expect(scrollRegion.scrollTop).toBe(240));
+  });
+
   it("shows launch at login as disabled when macOS reports that the login item was turned off", async () => {
     const originalBridge = window.floatemHost;
     const getLaunchAtLoginStatus = vi.fn(async () => ({ enabled: false }));
@@ -133,9 +145,9 @@ describe("PanelShell", () => {
     const helpButton = screen.getByRole("button", { name: "Floatem help" });
     expect(screen.getByTestId("header-actions")).toHaveClass("gap-1.5", "items-center");
     expect(screen.getByTestId("help-action-slot")).toHaveClass(
-      "h-11",
-      "w-11",
-      "mt-1.5",
+      "h-9",
+      "w-9",
+      "mt-1",
       "items-center",
       "justify-center",
     );
@@ -149,7 +161,7 @@ describe("PanelShell", () => {
     );
     expect(screen.getByRole("button", { name: "Settings" })).toHaveClass(
       "paper-icon-button",
-      "mt-1.5",
+      "mt-1",
       "h-[30px]",
       "w-[30px]",
       "min-h-0",

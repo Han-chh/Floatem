@@ -44,7 +44,7 @@ type ReadOnlyNoteContentProps = {
 };
 
 const NOTE_EDITOR_INPUT_CLASS =
-  "note-editor-input surface-field wrap-anywhere min-h-[76px] rounded-[20px] px-3 py-3 text-[12.25px] leading-[1.6] outline-none";
+  "note-editor-input surface-field wrap-anywhere rounded-[20px] px-3 py-3 text-[14px] leading-[1.6] outline-none";
 
 function renderElement(props: RenderElementProps) {
   return <p {...props.attributes}>{props.children}</p>;

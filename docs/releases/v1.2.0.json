@@ -1,0 +1,23 @@
+{
+  "version": "1.2.0",
+  "buildNumber": 71,
+  "date": "2026.12.07",
+  "notes": [
+    {
+      "zh": "设置界面改为紧凑分组条目，优化说明文字排版，并在返回时保留原来的滚动位置。",
+      "en": "Settings now use compact grouped rows with clearer descriptions and remember your position when you return."
+    },
+    {
+      "zh": "优化主面板编辑空间与文字层级，笔记正文随内容自动调整高度。",
+      "en": "A more spacious editing area, clearer text hierarchy, and note editors that grow with their content."
+    },
+    {
+      "zh": "笔记标题支持全选、复制、剪切、粘贴、撤销和重做快捷键；右键菜单新增隐藏和重新加载操作。",
+      "en": "Note titles support select all, copy, cut, paste, undo, and redo shortcuts; the context menu adds Hide and Reload."
+    },
+    {
+      "zh": "改进窗口焦点、长文本粘贴及卡片文字选择体验。",
+      "en": "Improved window focus, long-text pasting, and card text selection."
+    }
+  ]
+}

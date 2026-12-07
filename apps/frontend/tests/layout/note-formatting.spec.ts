@@ -122,9 +122,10 @@ test("notes toolbar supports formatting, copy, paste, undo, redo, clear, and sel
 
   await expect(originalEditor).toContainText("Bold plain Italic Underline");
   await expect(secondEditor).toContainText("Bold plain Italic Underline");
-  await expect(secondEditor.locator("strong")).toHaveCount(0);
-  await expect(secondEditor.locator("em")).toHaveCount(0);
-  await expect(secondEditor.locator("u")).toHaveCount(0);
+  // Copy preserves rich text; clearing the original later does not change the clipboard.
+  await expect(secondEditor.locator("strong")).toHaveCount(1);
+  await expect(secondEditor.locator("em")).toHaveCount(1);
+  await expect(secondEditor.locator("u")).toHaveCount(1);
 });
 
 test("todos draft supports Cmd+A, Cmd+C, and Cmd+V as plain-text shortcuts", async ({ page }) => {

@@ -1,0 +1,12 @@
+Floatem 1.2.0 (build 71) — App Review Notes
+
+Floatem is a macOS menu-bar app for notes and todos. No account or network service is required. Open the main panel from the menu-bar icon; the Release default global shortcut is Shift + Space and can be changed in Settings.
+
+Suggested review steps:
+1. Create a Note and edit its title using Command + A, C, X, V, Z, and Shift + Command + Z.
+2. Enter multiple lines in the note body and check that the editor adjusts to its content. Drag the card out of the main panel and edit the floating Note.
+3. Right-click the main panel to inspect Hide, Reload, Quit, and their displayed shortcuts.
+4. Browse the grouped Settings pages. Returning from a subpage should restore the previous position in the settings list. The notification page includes three steps for system permission settings.
+5. Switch to another app and back to Floatem to check focus in Notes and Todos; paste long text into a lower card and check the layout.
+
+Notes, todos, and preferences are stored locally. Notification permission is used for reminders chosen by the user; launch at login is optional.
