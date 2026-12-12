@@ -610,6 +610,11 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
                 result = try bridgeDelegate?.loadAllData() ?? [:]
             case "getSystemLanguage":
                 result = FloatemLanguage.systemPreferred.rawValue
+            case "getSystemLanguageInfo":
+                result = [
+                    "locale": Locale.preferredLanguages.first ?? "",
+                    "recommendedLanguage": FloatemLanguage.systemPreferred.rawValue,
+                ]
             case "getHotkeyRegistrationState":
                 result = bridgeDelegate?.currentHotKeyRegistrationState() ?? [:]
             case "getLaunchAtLoginStatus":
@@ -697,8 +702,7 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
                 guard let payload = params["payload"] else {
                     throw FloatemBridgeError.invalidParameters("Floatem expected a floating card payload from JavaScript.")
                 }
-                try bridgeDelegate?.showFloatingCardFromBridge(payload)
-                result = NSNull()
+                result = try bridgeDelegate?.showFloatingCardFromBridge(payload) ?? false
             case "closeFloatingCard":
                 guard
                     let kind = params["kind"] as? String, !kind.isEmpty,
@@ -1107,6 +1111,9 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
         },
         getSystemLanguage() {
           return send("getSystemLanguage");
+        },
+        getSystemLanguageInfo() {
+          return send("getSystemLanguageInfo");
         },
         getLaunchAtLoginStatus() {
           return send("getLaunchAtLoginStatus");

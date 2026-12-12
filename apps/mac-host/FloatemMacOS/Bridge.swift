@@ -78,7 +78,7 @@ protocol FloatemNativeBridgeHandling: AnyObject {
     func setAlwaysOnTopFromBridge(_ enabled: Bool)
     func showDragPreviewFromBridge(_ payload: Any) throws
     func hideDragPreviewFromBridge()
-    func showFloatingCardFromBridge(_ payload: Any) throws
+    func showFloatingCardFromBridge(_ payload: Any) throws -> Bool
     func closeFloatingCardFromBridge(kind: String, id: String)
     func startFloatingCardDragFromBridge(kind: String, id: String) throws
     func setFloatingCardDesktopPinnedFromBridge(kind: String, id: String, pinned: Bool) throws -> [String: Any]

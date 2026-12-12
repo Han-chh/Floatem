@@ -44,6 +44,27 @@ describe("PanelShell", () => {
     expect(useSettingsStore.getState().theme).toBe("afterglow");
   });
 
+  it.each([
+    ["slide", "rapid"], ["slide", "mediate"], ["slide", "slow"],
+    ["page", "rapid"], ["page", "mediate"], ["page", "slow"],
+    ["lift", "rapid"], ["lift", "mediate"], ["lift", "slow"],
+  ] as const)("hands off scroll before animation completes for %s / %s", async (transitionStyle, animationSpeed) => {
+    useSettingsStore.setState({ language: "en", transitionStyle, animationSpeed });
+    const user = userEvent.setup();
+    render(<SettingsPanel onClose={vi.fn()} />);
+    const home = screen.getByTestId("settings-scroll-region");
+    home.scrollTop = 240;
+    await user.click(screen.getByRole("button", { name: /About Floatem/ }));
+    const category = screen.getByTestId("settings-scroll-region");
+    expect(category).not.toBe(home);
+    expect(category.scrollTop).toBe(0);
+    expect(home.scrollTop).toBe(240);
+    expect(home).toHaveAttribute("inert");
+    await user.click(screen.getByRole("button", { name: /All settings/i }));
+    expect(screen.getByTestId("settings-scroll-region").scrollTop).toBe(240);
+    expect(category).toHaveAttribute("inert");
+  });
+
   it("restores the settings index scroll position after returning from a category", async () => {
     useSettingsStore.setState({ language: "en" });
     const user = userEvent.setup();
@@ -51,9 +72,9 @@ describe("PanelShell", () => {
     const scrollRegion = screen.getByTestId("settings-scroll-region");
     scrollRegion.scrollTop = 240;
     await user.click(screen.getByRole("button", { name: /About Floatem/ }));
-    await waitFor(() => expect(scrollRegion.scrollTop).toBe(0));
+    await waitFor(() => expect(screen.getByTestId("settings-scroll-region").scrollTop).toBe(0));
     await user.click(await screen.findByRole("button", { name: /All settings/i }));
-    await waitFor(() => expect(scrollRegion.scrollTop).toBe(240));
+    await waitFor(() => expect(screen.getByTestId("settings-scroll-region").scrollTop).toBe(240));
   });
 
   it("shows launch at login as disabled when macOS reports that the login item was turned off", async () => {
@@ -139,7 +160,7 @@ describe("PanelShell", () => {
 
     expect(screen.getByText("Don't lose your thoughts. Float'em.")).toHaveClass(
       "floatem-slogan",
-      "text-[#744a38]",
+      "text-[var(--theme-action-text)]",
       "opacity-80",
     );
     const helpButton = screen.getByRole("button", { name: "Floatem help" });
@@ -351,7 +372,7 @@ describe("PanelShell", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Floatem help" }));
-    expect(screen.getByText(/Practice seven complete workflows in the real app/)).toBeInTheDocument();
+    expect(screen.getByText(/Practice with sample cards/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Start interactive guide" }));
     const guide = screen.getByRole("dialog", { name: "Floatem interactive guide" });

@@ -18,6 +18,7 @@ import {
   type TodoGroup,
 } from "../../src/lib/models";
 import { useNotesStore } from "../../src/store/notesStore";
+import { useSettingsStore } from "../../src/store/settingsStore";
 import { useTodosStore } from "../../src/store/todosStore";
 import { getNoteToolbarStateKey } from "../../src/lib/noteToolbarState";
 import { FLOATING_CARD_STATE_EVENT } from "../../src/lib/dragPreview";
@@ -206,7 +207,7 @@ function installFloatingBridge(note: NoteCard, groups: NoteGroup[] = []) {
     setAlwaysOnTop: vi.fn(async () => {}),
     showDragPreview: vi.fn(async () => {}),
     hideDragPreview: vi.fn(async () => {}),
-    showFloatingCard: vi.fn(async () => {}),
+    showFloatingCard: vi.fn(async () => true),
     closeFloatingCard,
     resizeFloatingCard,
     getFloatingCardScreenPlacement,
@@ -319,7 +320,7 @@ function installFloatingTodoBridge(todo: TodoItem, groups: TodoGroup[] = []) {
     setAlwaysOnTop: vi.fn(async () => {}),
     showDragPreview: vi.fn(async () => {}),
     hideDragPreview: vi.fn(async () => {}),
-    showFloatingCard: vi.fn(async () => {}),
+    showFloatingCard: vi.fn(async () => true),
     closeFloatingCard,
     resizeFloatingCard,
     getFloatingCardScreenPlacement,
@@ -372,6 +373,50 @@ function installFloatingTodoBridge(todo: TodoItem, groups: TodoGroup[] = []) {
 }
 
 describe("FloatingNoteApp", () => {
+  it("applies live host theme changes without reloading the floating card or its saved settings", async () => {
+    const note = createNoteCard({ id: "floating-theme", title: "Themed note" });
+    const bridge = installFloatingBridge(note);
+
+    try {
+      render(<FloatingNoteApp />);
+      const card = await screen.findByTestId("note-card");
+      const savedTheme = useSettingsStore.getState().theme;
+
+      for (const theme of ["forest", "orchid", "plum", "chrysanthemum", "afterglow", "classic"]) {
+        act(() => {
+          window.dispatchEvent(new CustomEvent("floatem:floating-window-theme", { detail: theme }));
+        });
+        expect(document.documentElement.dataset.floatemTheme).toBe(theme);
+        expect(screen.getByTestId("note-card")).toBe(card);
+        expect(useSettingsStore.getState().theme).toBe(savedTheme);
+      }
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it.each([
+    { kind: "note", install: () => installFloatingBridge(createNoteCard({ title: "Handoff note" })) },
+    { kind: "todo", install: () => installFloatingTodoBridge(createTodoItem("Handoff todo")) },
+  ])("marks the floating $kind ready only after its data has loaded", async ({ install }) => {
+    const bridge = install();
+    const loadData = vi.mocked(window.floatemHost!.loadAllData);
+    const data = await loadData();
+    let finishLoad!: () => void;
+    loadData.mockImplementationOnce(() => new Promise((resolve) => {
+      finishLoad = () => resolve(data);
+    }));
+
+    try {
+      render(<FloatingNoteApp />);
+      expect(document.querySelector("[data-floating-card-ready]")).toBeNull();
+      await act(async () => finishLoad());
+      expect(document.querySelector("[data-floating-card-ready]")).toBeInTheDocument();
+    } finally {
+      bridge.restore();
+    }
+  });
+
   it("acknowledges readiness after installing listeners and accepts the native guide replay", async () => {
     const note = createNoteCard({ id: "floating-guide-handshake", title: "Guided note" });
     const bridge = installFloatingBridge(note);
@@ -926,11 +971,40 @@ describe("FloatingNoteApp", () => {
     }
   });
 
-  it("keeps a collapsed floating note in its filled frame and restores its expanded size", async () => {
+  it("shows an already-collapsed note when its first native payload arrives after mount", async () => {
+    const note = createNoteCard({ id: "initial-folded-drag", title: "Folded before dragging", collapsed: true });
+    const bridge = installFloatingBridge(note);
+    const payload = window.__FLOATEM_FLOATING_CARD_STATE__!;
+    delete window.__FLOATEM_FLOATING_CARD_STATE__;
+    const user = userEvent.setup();
+    render(<FloatingNoteApp />);
+    try {
+      act(() => {
+        window.dispatchEvent(new CustomEvent(FLOATING_CARD_STATE_EVENT, { detail: payload }));
+      });
+      const card = await screen.findByTestId("note-card");
+      await waitFor(() => expect(screen.getByTestId("floating-card-shell")).toHaveStyle({ width: "420px", minHeight: "1px" }));
+      await waitFor(() => expect(within(card).getAllByRole("textbox")).toHaveLength(1));
+      await user.click(within(card).getByRole("button", { name: "Collapse note" }));
+      await waitFor(() => expect(screen.getByTestId("floating-card-shell")).toHaveStyle({ width: "420px", minHeight: "300px" }));
+      expect(within(card).getAllByRole("textbox").length).toBeGreaterThan(1);
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("shrinks a collapsed floating note to its header and restores its expanded size", async () => {
     const note = createNoteCard({ id: "floating-note-collapse-size", title: "Collapsible note" });
     const bridge = installFloatingBridge(note);
     const user = userEvent.setup();
 
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.testid === "floating-card-shell") {
+        return measuredRect(420, useNotesStore.getState().cards.find(card => card.id === note.id)?.collapsed ? 96 : 300);
+      }
+      return originalRect.call(this);
+    });
     render(<FloatingNoteApp />);
 
     try {
@@ -938,10 +1012,12 @@ describe("FloatingNoteApp", () => {
       bridge.resizeFloatingCard.mockClear();
 
       await user.click(within(card).getByRole("button", { name: "Collapse note" }));
-      expect(bridge.resizeFloatingCard).not.toHaveBeenCalled();
-      expect(screen.getByTestId("floating-card-shell")).toHaveStyle({ width: "420px", minHeight: "300px" });
+      await waitFor(() => expect(bridge.resizeFloatingCard).toHaveBeenLastCalledWith({
+        width: 420, height: 96, anchor: "top", horizontalAnchor: "left", allowBelowMinimum: true,
+      }));
+      expect(screen.getByTestId("floating-card-shell")).toHaveStyle({ width: "420px", minHeight: "1px" });
       expect(within(card).getByRole("textbox", { name: "Note title" })).toBeInTheDocument();
-      expect(within(card).getAllByRole("textbox")).toHaveLength(1);
+      await waitFor(() => expect(within(card).getAllByRole("textbox")).toHaveLength(1));
 
       await user.click(within(card).getByRole("button", { name: "Collapse note" }));
       await waitFor(() => {
@@ -954,6 +1030,7 @@ describe("FloatingNoteApp", () => {
       });
       expect(screen.getByTestId("floating-card-shell")).toHaveStyle({ width: "420px", minHeight: "300px" });
     } finally {
+      rectSpy.mockRestore();
       bridge.restore();
     }
   });
@@ -1143,7 +1220,7 @@ describe("FloatingNoteApp", () => {
 
       await waitFor(() => {
         expect(useTodosStore.getState().todos.find((item) => item.id === todo.id)?.done).toBe(true);
-        expect(card.querySelector(".todo-done-strike-line")).not.toBeNull();
+        expect(within(card).getByText(todo.text)).toHaveClass("todo-completed-text");
       });
       expect(bridge.closeFloatingCard).not.toHaveBeenCalled();
 
@@ -1159,6 +1236,29 @@ describe("FloatingNoteApp", () => {
         { timeout: 1200 },
       );
     } finally {
+      bridge.restore();
+    }
+  });
+
+  it("keeps a floating todo open when completion is undone during the feedback", async () => {
+    const todo = createTodoItem("Undo floating completion", { id: "floating-todo-undo" });
+    const bridge = installFloatingTodoBridge(todo);
+
+    try {
+      render(<FloatingNoteApp />);
+      const card = await screen.findByTestId("todo-item");
+      const button = within(card).getByRole("button", { name: "Complete task" });
+      vi.useFakeTimers();
+
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-pressed", "false");
+
+      await act(async () => vi.advanceTimersByTimeAsync(250));
+      expect(bridge.closeFloatingCard).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
       bridge.restore();
     }
   });
@@ -1295,7 +1395,7 @@ describe("FloatingNoteApp", () => {
         expect(completionButton).toHaveAttribute("aria-pressed", "true");
       });
       expect(pinButton).toHaveAttribute("aria-pressed", "true");
-      expect(completionButton).toHaveClass("outline-none", "focus-visible:outline-none");
+      expect(completionButton.querySelector(".todo-check-face")).toBeInTheDocument();
     } finally {
       bridge.restore();
     }

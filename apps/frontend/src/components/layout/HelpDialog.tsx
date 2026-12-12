@@ -133,24 +133,18 @@ export function HelpDialog({ isOpen, onClose, onStartInteractiveGuide }: HelpDia
             role="dialog"
             aria-modal="true"
             aria-label={content.title}
-            className="paper-panel relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[960px] flex-col overflow-hidden rounded-[28px] p-3 shadow-[0_30px_64px_rgba(30,25,21,0.24)]"
-            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            className="floatem-dialog paper-panel relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[960px] flex-col overflow-hidden rounded-[28px] p-3 shadow-[0_30px_64px_rgba(30,25,21,0.24)]"
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.985, y: 8 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px]">
-              <div className="absolute inset-x-10 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.95),transparent)]" />
-              <div className="absolute -left-10 top-8 h-36 w-36 rounded-full bg-[rgba(255,122,89,0.12)] blur-3xl" />
-              <div className="absolute right-0 top-20 h-44 w-44 rounded-full bg-[rgba(47,107,255,0.1)] blur-3xl" />
-            </div>
-
             <div
               data-testid="help-scroll-region"
               className="paper-scroll relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1"
             >
-              <div className="rounded-[24px] border border-[rgba(213,198,180,0.78)] bg-[linear-gradient(145deg,rgba(255,252,248,0.98),rgba(244,249,252,0.92)_55%,rgba(255,244,232,0.96))] px-4 pb-4 pt-4 shadow-[0_18px_36px_rgba(61,49,34,0.08)]">
+              <div className="border-b border-[var(--theme-border)] px-1 pb-4 pt-1">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <span className="status-chip" data-tone="neutral">
@@ -163,7 +157,7 @@ export function HelpDialog({ isOpen, onClose, onStartInteractiveGuide }: HelpDia
                     <p className="mt-2 max-w-[62ch] text-[12px] leading-6 text-[var(--muted)]">{content.subtitle}</p>
                     <motion.button
                       type="button"
-                      className="mt-4 inline-flex items-center gap-2 rounded-[14px] bg-[linear-gradient(145deg,#ff7a59,#f4b942)] px-4 py-2.5 text-[11px] font-bold text-white shadow-[0_12px_24px_rgba(255,122,89,0.22)]"
+                      className="paper-button paper-button-primary mt-3 inline-flex items-center gap-2 px-3 py-2 text-[12px] font-semibold"
                       whileHover={{ y: -1.5, scale: 1.01 }}
                       whileTap={{ scale: 0.98 }}
                       onClick={onStartInteractiveGuide}
@@ -171,10 +165,7 @@ export function HelpDialog({ isOpen, onClose, onStartInteractiveGuide }: HelpDia
                       <SparklesIcon size={14} />
                       {content.interactiveGuide.action}
                     </motion.button>
-                    <p className="mt-2 max-w-[62ch] text-[11px] leading-5 text-[var(--muted)]">
-                      <span className="font-semibold text-[var(--brown-strong)]">{content.interactiveGuide.title}</span>{" "}
-                      {content.interactiveGuide.body}
-                    </p>
+                    <p className="mt-2 max-w-[62ch] text-[11px] leading-5 text-[var(--muted)]">{content.interactiveGuide.body}</p>
                   </div>
                   <motion.button
                     type="button"
@@ -191,36 +182,26 @@ export function HelpDialog({ isOpen, onClose, onStartInteractiveGuide }: HelpDia
                 </div>
               </div>
 
-              <div>
-                <div className="grid gap-3 pb-1 md:grid-cols-2 xl:grid-cols-3">
-                  {content.sections.map((section) => {
-                    const Icon = SECTION_ICON_MAP[section.id];
-                    return (
-                      <motion.button
-                        key={section.id}
-                        type="button"
-                        aria-label={section.title}
-                        className="group rounded-[24px] border border-[rgba(213,198,180,0.78)] bg-[linear-gradient(145deg,rgba(255,255,255,0.92),rgba(248,243,237,0.9))] p-4 text-left shadow-[0_16px_28px_rgba(61,49,34,0.06)]"
-                        whileHover={{ y: -2, scale: 1.01 }}
-                        whileTap={{ scale: 0.985 }}
-                        onClick={() => setDetailSectionId(section.id)}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <span className="inline-flex h-11 w-11 items-center justify-center rounded-[15px] bg-[linear-gradient(180deg,rgba(47,107,255,0.12),rgba(255,122,89,0.08))] text-[#7A5E39]">
-                            <Icon size={18} />
-                          </span>
-                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[rgba(213,198,180,0.74)] bg-white/80 text-[var(--muted)] transition-colors group-hover:text-[var(--brown-strong)]">
-                            <ChevronRightIcon size={15} />
-                          </span>
-                        </div>
-                        <p className="mt-4 font-display text-[20px] font-semibold tracking-[-0.03em] text-[var(--brown-strong)]">
-                          {section.title}
-                        </p>
-                        <p className="mt-2 text-[12px] leading-6 text-[var(--muted)]">{section.summary}</p>
-                      </motion.button>
-                    );
-                  })}
-                </div>
+              <div className="divide-y divide-[var(--theme-border)]">
+                {content.sections.map((section) => {
+                  const Icon = SECTION_ICON_MAP[section.id];
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      aria-label={section.title}
+                      className="dialog-help-row"
+                      onClick={() => setDetailSectionId(section.id)}
+                    >
+                      <span className="dialog-symbol"><Icon size={16} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-semibold text-[var(--dark-text)]">{section.title}</span>
+                        <span className="mt-1 block text-[11px] leading-5 text-[var(--muted)]">{section.summary}</span>
+                      </span>
+                      <ChevronRightIcon size={14} />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -237,8 +218,8 @@ export function HelpDialog({ isOpen, onClose, onStartInteractiveGuide }: HelpDia
                     role="dialog"
                     aria-modal="true"
                     aria-label={detailArticle.title}
-                    className="paper-panel relative flex max-h-[calc(100dvh-4rem)] w-full max-w-[680px] flex-col overflow-y-auto rounded-[26px] p-3 shadow-[0_28px_56px_rgba(30,25,21,0.22)]"
-                    initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                    className="floatem-dialog paper-panel relative flex max-h-[calc(100dvh-4rem)] w-full max-w-[680px] flex-col overflow-y-auto rounded-[26px] p-3 shadow-[0_28px_56px_rgba(30,25,21,0.22)]"
+                    initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.985, y: 8 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
@@ -270,7 +251,7 @@ export function HelpDialog({ isOpen, onClose, onStartInteractiveGuide }: HelpDia
                       {detailArticle.groups.map((group, index) => (
                         <motion.section
                           key={group.id}
-                          className="rounded-[20px] border border-[rgba(213,198,180,0.78)] bg-[rgba(255,255,255,0.72)] px-4 py-4 shadow-[0_16px_32px_rgba(61,49,34,0.05)]"
+                          className="dialog-section"
                           initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.18, delay: index * 0.03 }}
@@ -279,7 +260,7 @@ export function HelpDialog({ isOpen, onClose, onStartInteractiveGuide }: HelpDia
                           <div className="mt-3 space-y-2.5">
                             {group.items.map((item) => (
                               <div key={item} className="grid grid-cols-[10px_minmax(0,1fr)] items-start gap-3">
-                                <span className="mt-[7px] h-2.5 w-2.5 rounded-full bg-[linear-gradient(180deg,#FF7A59,#F4B942)] shadow-[0_0_0_3px_rgba(255,122,89,0.12)]" />
+                                <span className="mt-[9px] h-1 w-1 rounded-full bg-[var(--muted)]" />
                                 <p className="text-[12.5px] leading-6 text-[var(--dark-text)]">{item}</p>
                               </div>
                             ))}

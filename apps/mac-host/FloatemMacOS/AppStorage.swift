@@ -54,6 +54,9 @@ final class AppStorage {
             for (key, value) in savedSettings {
                 settings[key] = value
             }
+            for key in ["hasCompletedFirstRunSetup", "hasSeenHotkeyHint"] where savedSettings[key] == nil {
+                settings[key] = savedSettings["hasSeenHelpEntryHint"] as? Bool ?? true
+            }
             if savedSettings["hasSeenHelpEntryHint"] == nil {
                 settings["hasSeenHelpEntryHint"] = true
             }
@@ -290,6 +293,8 @@ final class AppStorage {
             "suppressLaunchAtLoginPrompt": false,
             "suppressLanguageMismatchPrompt": false,
             "hasSeenHelpEntryHint": false,
+            "hasCompletedFirstRunSetup": false,
+            "hasSeenHotkeyHint": false,
             "enableParticles": true,
             "enableReminderSound": true,
         ]

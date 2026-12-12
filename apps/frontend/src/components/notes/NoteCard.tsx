@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import { formatCompactEditedLabel, useI18n } from "../../lib/i18n";
 import { resolveNoteAccentColor, resolveNoteGroup, type NoteCard as NoteCardModel } from "../../lib/models";
@@ -17,6 +17,7 @@ type NoteCardProps = {
   onDelete: (id: string, target: DOMRect) => void;
   dropPreview?: boolean;
   dockInsertionEdge?: "before" | "after" | null;
+  isFloatingOut?: boolean;
 };
 
 type NoteCardBodyProps = {
@@ -41,35 +42,18 @@ type NoteCardBodyProps = {
   floatingLayout?: boolean;
 };
 
-function GroupColorGlyph({ color, size = "md" }: { color: string; size?: "sm" | "md" }) {
-  const outerSizeClass = size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4";
-  const innerSizeClass = size === "sm" ? "h-2 w-2" : "h-2.5 w-2.5";
-
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex ${outerSizeClass} items-center justify-center rounded-full border border-white/80 shadow-[0_3px_7px_rgba(0,0,0,0.08)]`}
-      style={{ backgroundColor: `${color}24`, boxShadow: `0 0 0 2px ${color}14` }}
-    >
-      <span className={`${innerSizeClass} rounded-full border border-white/80`} style={{ backgroundColor: color }} />
-    </span>
-  );
-}
-
 function colorWithAlpha(color: string, alpha: string) {
   return /^#[\da-f]{6}$/i.test(color) ? `${color}${alpha}` : color;
 }
 
-function getNoteCardSurface(accentColor: string, hasAssignedGroup = false) {
-  const glowAlpha = hasAssignedGroup ? "32" : "18";
-  const washAlpha = hasAssignedGroup ? "20" : "12";
-  const edgeAlpha = hasAssignedGroup ? "18" : "0d";
+function getNoteCardSurface(accentColor: string, hasAssignedGroup: boolean) {
+  const surface = "linear-gradient(180deg, var(--theme-card-start), var(--theme-card-end))";
+  if (!hasAssignedGroup) {
+    return surface;
+  }
 
-  return [
-    `radial-gradient(circle at 8% 0%, ${colorWithAlpha(accentColor, glowAlpha)}, transparent 38%)`,
-    `linear-gradient(135deg, ${colorWithAlpha(accentColor, washAlpha)}, rgba(255,255,255,0.7) 48%, ${colorWithAlpha(accentColor, edgeAlpha)})`,
-    "linear-gradient(180deg, rgba(255,252,248,0.98), rgba(255,247,239,0.95))",
-  ].join(", ");
+  const tint = colorWithAlpha(accentColor, "18");
+  return `linear-gradient(140deg, ${tint}, transparent 65%), ${surface}`;
 }
 
 function getNoteGroupStyle(accentColor: string, hasAssignedGroup: boolean): CSSProperties {
@@ -107,6 +91,7 @@ function NoteCardBody({
   floatingLayout = false,
 }: NoteCardBodyProps) {
   const { t } = useI18n();
+  const reduceMotion = useReducedMotion();
   const isInteractive = !preview;
   const isDockAction = actionVariant === "dock";
   const titleHistory = useRef<{ current: string; undo: string[]; redo: string[] }>({
@@ -185,50 +170,24 @@ function NoteCardBody({
 
   return (
     <>
-      <div
-        className={`pointer-events-none absolute inset-0 ${
-          isDraggingPlaceholder ? "opacity-0" : hasAssignedGroup ? "opacity-60" : "opacity-38"
-        }`}
-        style={{
-          backgroundImage:
-            `radial-gradient(${colorWithAlpha(accentColor, "18")} 0.8px, transparent 0.9px), radial-gradient(rgba(30,25,21,0.035) 0.8px, transparent 0.8px), radial-gradient(rgba(255,255,255,0.26) 0.6px, transparent 0.6px)`,
-          backgroundPosition: "0 0, 12px 12px, 24px 24px",
-          backgroundSize: "20px 20px, 18px 18px, 28px 28px",
-          maskImage: "linear-gradient(180deg, black, rgba(0,0,0,0.3))",
-        }}
-      />
-
       {hasAssignedGroup && !isDraggingPlaceholder ? (
-        <>
-          <div
-            aria-hidden="true"
-            className="note-group-card-texture pointer-events-none absolute inset-0"
-            style={{
-              backgroundImage: `radial-gradient(${colorWithAlpha(accentColor, "16")} 0.7px, transparent 0.8px), radial-gradient(circle at 92% 8%, ${colorWithAlpha(accentColor, "32")}, transparent 26%)`,
-              backgroundSize: "18px 18px, 100% 100%",
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="note-group-card-rail pointer-events-none absolute inset-y-4 left-0 w-[5px] rounded-r-full"
-            style={{
-              background: `linear-gradient(180deg, ${colorWithAlpha(accentColor, "f0")}, ${colorWithAlpha(accentColor, "8f")})`,
-              boxShadow: `0 0 14px ${colorWithAlpha(accentColor, "52")}`,
-            }}
-          />
-        </>
+        <div
+          aria-hidden="true"
+          className="note-group-card-rail pointer-events-none absolute inset-y-4 left-0 w-[3px] rounded-r-full"
+          style={{ backgroundColor: colorWithAlpha(accentColor, "85") }}
+        />
       ) : null}
 
       {isDropTargetPreview ? (
         <div className="pointer-events-none absolute inset-[3px] rounded-[25px] border-2 border-[rgba(31,168,122,0.82)] bg-[rgba(31,168,122,0.05)] shadow-[0_0_0_4px_rgba(31,168,122,0.14)]" />
       ) : null}
 
-      <div className={`relative rounded-t-[28px] px-3 py-2.5 ${isDraggingPlaceholder ? "opacity-0" : ""}`}>
+      <div className={`note-card-header relative px-3 pt-2.5 ${note.collapsed ? "pb-3" : "pb-1"} ${isDraggingPlaceholder ? "opacity-0" : ""}`}>
         <div className="note-card-header-grid">
           <div className="note-card-title-row">
             <div className="note-card-title-block" data-floating-note-edit-region="true">
               {preview ? (
-                <div className="surface-field wrap-anywhere min-h-[40px] rounded-[17px] px-3 py-2 text-[16px] font-bold leading-[1.35] tracking-[-0.01em] text-[#211d19]">
+                <div className="note-title-field wrap-anywhere min-h-8 px-2 py-1.5 type-note-title tracking-[-0.01em] text-[var(--dark-text)]">
                   {note.title || t.notes.untitled}
                 </div>
               ) : (
@@ -244,7 +203,7 @@ function NoteCardBody({
                   onInput={(event) => syncTextareaHeight(event.currentTarget)}
                   onPointerDown={(event) => event.stopPropagation()}
                   placeholder={t.notes.untitled}
-                  className="note-title-input textarea-reset surface-field wrap-anywhere min-h-[40px] w-full rounded-[17px] px-3 py-2 text-[16px] font-bold leading-[1.35] tracking-[-0.01em] text-[#211d19] outline-none placeholder:text-[var(--muted)]"
+                  className="note-title-input note-title-field textarea-reset wrap-anywhere min-h-8 w-full px-2 py-1.5 type-note-title tracking-[-0.01em] text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
                 />
               )}
             </div>
@@ -252,33 +211,22 @@ function NoteCardBody({
 
           <div className={`note-card-meta ${floatingLayout ? "note-card-meta--floating" : ""}`}>
             <div className={`note-card-chip-group ${floatingLayout ? "note-card-chip-group--floating" : ""}`}>
-              <motion.button
+              <button
                 type="button"
                 aria-label={t.notes.changeGroup}
                 data-action="note-group"
-                data-tooltip={t.notes.group}
-                className="note-group-chip status-chip inline-flex max-w-full items-center gap-1.5"
-                whileHover={isInteractive ? { y: -1, scale: 1.015 } : undefined}
-                whileTap={isInteractive ? { scale: 0.98 } : undefined}
+                className="note-group-chip card-control inline-flex items-center gap-1.5"
                 onPointerDown={isInteractive ? (event) => event.stopPropagation() : undefined}
                 onClick={isInteractive ? onOpenGroupDialog : undefined}
-                style={{
-                  borderColor: colorWithAlpha(accentColor, "44"),
-                  color: accentColor,
-                  backgroundColor: colorWithAlpha(accentColor, hasAssignedGroup ? "2e" : "1f"),
-                  boxShadow: `0 0 0 2px ${colorWithAlpha(accentColor, hasAssignedGroup ? "20" : "10")}`,
-                }}
               >
-                <GroupColorGlyph color={accentColor} size="sm" />
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: hasAssignedGroup ? accentColor : "var(--border-strong)" }}
+                />
                 <span className="min-w-0 truncate">{groupLabel}</span>
-              </motion.button>
-              <span
-                className="note-secondary-chip status-chip"
-                data-tone="neutral"
-                style={{
-                  whiteSpace: "nowrap",
-                }}
-              >
+              </button>
+              <span className="note-secondary-chip whitespace-nowrap text-[var(--muted)]">
                 {editedLabel}
               </span>
             </div>
@@ -291,9 +239,7 @@ function NoteCardBody({
                   aria-pressed={desktopPinned}
                   data-action="desktop-pin"
                   data-tooltip={desktopPinned ? t.common.removeFromDesktop : t.common.keepOnDesktop}
-                  className={`note-card-action-button paper-icon-button relative rounded-[9px] ${
-                    desktopPinned ? "text-[var(--accent-cobalt)]" : ""
-                  }`}
+                  className="note-card-action-button card-control relative rounded-[6px]"
                   whileHover={{ y: -1.5, scale: 1.03 }}
                   whileTap={{ scale: 0.97 }}
                   onPointerDown={(event) => event.stopPropagation()}
@@ -314,7 +260,7 @@ function NoteCardBody({
                 aria-label={t.notes.collapse}
                 data-action="note-collapse"
                 data-tooltip={note.collapsed ? t.notes.open : t.notes.fold}
-                className="note-card-action-button paper-icon-button group relative rounded-[9px]"
+                className="note-card-action-button card-control relative rounded-[6px]"
                 whileHover={isInteractive ? { y: -1.5, scale: 1.03 } : undefined}
                 whileTap={isInteractive ? { scale: 0.97 } : undefined}
                 onPointerDown={isInteractive ? (event) => event.stopPropagation() : undefined}
@@ -328,11 +274,7 @@ function NoteCardBody({
                 aria-label={isDockAction ? t.common.close : t.notes.delete}
                 data-tooltip={isDockAction ? t.common.close : t.notes.delete}
                 data-tooltip-shift="left"
-                className={`note-card-action-button paper-icon-button group relative rounded-[9px] ${
-                  isDockAction
-                    ? "border-[rgba(151,156,152,0.2)] bg-[rgba(236,239,237,0.74)] text-[rgba(101,106,103,0.82)] shadow-[0_5px_12px_rgba(61,49,34,0.04)]"
-                    : "paper-button-danger"
-                }`}
+                className="note-card-action-button card-control relative rounded-[6px]"
                 whileHover={isInteractive ? { y: -1.5, scale: 1.03 } : undefined}
                 whileTap={isInteractive ? { scale: 0.97 } : undefined}
                 onPointerDown={isInteractive ? (event) => event.stopPropagation() : undefined}
@@ -349,11 +291,19 @@ function NoteCardBody({
         </div>
       </div>
 
+      <AnimatePresence initial={false}>
       {note.collapsed ? null : (
-        <div
-          className={`relative space-y-2 px-3 pb-3 pt-0 ${isDraggingPlaceholder ? "opacity-0" : ""}`}
+        <motion.div
+          key="note-body"
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ type: "tween", duration: reduceMotion || preview ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
+          style={{ overflow: "hidden" }}
+          className={`relative ${isDraggingPlaceholder ? "opacity-0" : ""}`}
           data-floating-note-edit-region="true"
         >
+          <div className="px-3 pb-3">
           {preview ? (
             <ReadOnlyEditorPreview key={`${note.id}:${note.updatedAt}`} content={note.content} />
           ) : (
@@ -365,8 +315,10 @@ function NoteCardBody({
               onChange={(value) => onUpdateContent?.(value)}
             />
           )}
-        </div>
+          </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </>
   );
 }
@@ -392,11 +344,11 @@ export function NoteCardPreview({
     <div
       data-card-grouped={hasAssignedGroup}
       data-note-grouped={hasAssignedGroup}
-      className="content-card-classic note-card paper-card cq-card relative overflow-hidden rounded-[28px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))]"
+      className="content-card-classic note-card paper-card cq-card relative overflow-hidden rounded-[28px] border"
       style={{
         ...getNoteGroupStyle(accentColor, hasAssignedGroup),
         background: getNoteCardSurface(accentColor, hasAssignedGroup),
-        borderColor: colorWithAlpha(accentColor, "48"),
+        borderColor: hasAssignedGroup ? colorWithAlpha(accentColor, "40") : undefined,
         width: width ?? undefined,
         minHeight,
       }}
@@ -460,12 +412,11 @@ export function FloatingNoteCard({
         data-note-card-id={note.id}
         data-card-grouped={hasAssignedGroup}
         data-note-grouped={hasAssignedGroup}
-        className="content-card-classic note-card paper-card cq-card relative overflow-hidden rounded-[28px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))] shadow-[0_18px_36px_rgba(61,49,34,0.10)] cursor-grab active:cursor-grabbing"
+        className="content-card-classic note-card paper-card cq-card relative overflow-hidden rounded-[28px] border cursor-grab active:cursor-grabbing"
         style={{
           ...getNoteGroupStyle(accentColor, hasAssignedGroup),
           background: getNoteCardSurface(accentColor, hasAssignedGroup),
-          borderColor: colorWithAlpha(accentColor, "4d"),
-          boxShadow: `0 0 0 2px ${colorWithAlpha(accentColor, "10")}, 0 18px 36px rgba(61,49,34,0.10)`,
+          borderColor: hasAssignedGroup ? colorWithAlpha(accentColor, "40") : undefined,
           width: width ?? undefined,
           minHeight,
         }}
@@ -513,8 +464,15 @@ export function FloatingNoteCard({
   );
 }
 
-export function NoteCard({ note, onDelete, dropPreview = false, dockInsertionEdge = null }: NoteCardProps) {
+export function NoteCard({
+  note,
+  onDelete,
+  dropPreview = false,
+  dockInsertionEdge = null,
+  isFloatingOut = false,
+}: NoteCardProps) {
   const { language, t } = useI18n();
+  const hasFloated = useNotesStore((state) => state.floatingCardIds.includes(note.id));
   const groups = useNotesStore((state) => state.groups);
   const toggleCollapsed = useNotesStore((state) => state.toggleCollapsed);
   const updateCardTitle = useNotesStore((state) => state.updateCardTitle);
@@ -547,31 +505,27 @@ export function NoteCard({ note, onDelete, dropPreview = false, dockInsertionEdg
     <>
       <motion.article
         ref={setArticleRef}
-        layout="position"
-        initial={{ opacity: 0, y: 12, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -14, scale: 0.94 }}
+        layout={false}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
         whileHover={
           !isDragging
             ? {
-                y: -2,
-                scale: 1.004,
-                boxShadow: "0 24px 46px rgba(61,49,34,0.14)",
+                boxShadow: "var(--shadow-card)",
               }
             : undefined
         }
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ type: "tween", duration: 0.1, ease: "linear" }}
         style={{
           ...getNoteGroupStyle(accentColor, hasAssignedGroup),
           background: isDragging ? "transparent" : getNoteCardSurface(accentColor, hasAssignedGroup),
-          borderColor: isDragging ? "transparent" : colorWithAlpha(accentColor, "4d"),
-          boxShadow: isDragging
-            ? "none"
-            : `0 0 0 2px ${colorWithAlpha(accentColor, "10")}, 0 18px 36px rgba(61,49,34,0.10)`,
+          borderColor: isDragging ? "transparent" : hasAssignedGroup ? colorWithAlpha(accentColor, "40") : undefined,
+          boxShadow: isDragging ? "none" : undefined,
           outline: isDragging ? "none" : undefined,
           // Keep the sortable slot in the list, but never leave the source
           // card's surface behind the DragOverlay while it is being moved.
-          visibility: isDragging ? "hidden" : undefined,
+          visibility: isDragging || isFloatingOut || hasFloated ? "hidden" : undefined,
           transform: CSS.Transform.toString(transform),
           transition,
         }}
@@ -585,7 +539,7 @@ export function NoteCard({ note, onDelete, dropPreview = false, dockInsertionEdg
         data-card-grouped={hasAssignedGroup}
         data-note-grouped={hasAssignedGroup}
         data-dragging={isDragging}
-        className={`content-card-classic note-card paper-card cq-card mx-1 relative overflow-hidden rounded-[28px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))] shadow-[0_18px_36px_rgba(61,49,34,0.10)] cursor-grab active:cursor-grabbing ${
+        className={`content-card-classic note-card paper-card cq-card mx-1 relative overflow-hidden rounded-[28px] border cursor-grab active:cursor-grabbing ${
           isDragging ? "border-transparent bg-transparent shadow-none" : ""
         }`}
       >
@@ -604,6 +558,7 @@ export function NoteCard({ note, onDelete, dropPreview = false, dockInsertionEdg
           }}
           onUpdateContent={(value) => updateCardContent(note.id, value)}
           titleRef={titleRef}
+          instantToolbar
           isDraggingPlaceholder={isDragging}
           isDropTargetPreview={dropPreview}
         />

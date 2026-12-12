@@ -1199,7 +1199,7 @@ export function InteractiveGuide({
             data-guide-step={currentStep.id}
             role="dialog"
             aria-label={copy("Floatem 交互式指引", "Floatem interactive guide")}
-            className={`paper-scroll fixed z-[200] max-h-[calc(100vh-28px)] w-[min(268px,calc(100vw-28px))] overflow-y-auto rounded-[20px] border border-[#d5c6b4] bg-[#fffaf8] p-3.5 shadow-[0_22px_46px_rgba(61,49,34,0.22)] ${
+            className={`floatem-dialog paper-scroll fixed z-[200] max-h-[calc(100vh-28px)] w-[min(268px,calc(100vw-28px))] overflow-y-auto rounded-[20px] border border-[#d5c6b4] bg-[#fffaf8] p-3.5 shadow-[0_22px_46px_rgba(61,49,34,0.22)] ${
               isFloatingCardWindowStep || currentStep.id === "settings-overview" ? "hidden" : ""
             }`}
             style={guidePanelPosition ?? panelStyle}
@@ -1208,13 +1208,7 @@ export function InteractiveGuide({
             exit={{ opacity: 0, y: 6, scale: 0.98 }}
           >
             <div className="flex items-center gap-2.5">
-              <motion.span
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] bg-[linear-gradient(145deg,#ff7a59,#f4b942)] text-white"
-                animate={{ rotate: [0, -8, 8, 0], scale: [1, 1.08, 1] }}
-                transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 0.45 }}
-              >
-                <SparklesIcon size={14} />
-              </motion.span>
+              <span className="dialog-symbol"><SparklesIcon size={16} /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--muted)]">
                   {copy(
@@ -1302,7 +1296,7 @@ export function InteractiveGuide({
             {currentStep.id === "settings-overview" ? (
               <motion.button
                 type="button"
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-[12px] bg-[linear-gradient(145deg,#ff7a59,#f4b942)] px-3 py-2.5 text-[11px] font-bold text-white"
+                className="paper-button paper-button-primary mt-3 flex w-full items-center justify-center gap-2 px-3 py-2 text-[12px] font-semibold"
                 whileTap={{ scale: 0.98 }}
                 onClick={handleFinish}
               >
@@ -1316,7 +1310,7 @@ export function InteractiveGuide({
       {!isCompletionVisible && currentStep.id === "settings-overview" ? (
         <motion.div
           key="settings-overview-dialog"
-          className="fixed inset-0 z-[220] flex items-center justify-center bg-[rgba(30,25,21,0.22)] px-5 backdrop-blur-[3px]"
+          className="floatem-modal-backdrop fixed inset-0 z-[220] flex items-center justify-center px-4 py-3"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -1326,19 +1320,13 @@ export function InteractiveGuide({
             aria-modal="true"
             data-guide-dialog
             aria-label={copy("设置菜单与可调整项", "Settings menus and options")}
-            className="paper-panel paper-scroll max-h-[calc(100vh-32px)] w-full max-w-[680px] overflow-y-auto rounded-[26px] border border-[rgba(213,198,180,0.9)] p-6 text-left shadow-[0_28px_64px_rgba(61,49,34,0.26)]"
-            initial={{ opacity: 0, y: 16, scale: 0.94 }}
+            className="floatem-dialog paper-panel paper-scroll max-h-[calc(100vh-32px)] w-full max-w-[680px] overflow-y-auto rounded-[26px] border border-[rgba(213,198,180,0.9)] p-6 text-left shadow-[0_28px_64px_rgba(61,49,34,0.26)]"
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ type: "spring", stiffness: 320, damping: 24 }}
+            transition={{ duration: 0.16 }}
           >
             <div className="flex items-start gap-4">
-              <motion.span
-                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-[linear-gradient(145deg,#ff7a59,#f4b942)] text-white shadow-[0_12px_24px_rgba(255,122,89,0.25)]"
-                animate={{ rotate: [0, -5, 5, 0] }}
-                transition={{ duration: 1.5 }}
-              >
-                <SparklesIcon size={21} />
-              </motion.span>
+              <span className="dialog-symbol"><SparklesIcon size={16} /></span>
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
                   {copy("功能 7/7 · 最后一步", "Feature 7 of 7 · Final step")}
@@ -1409,7 +1397,7 @@ export function InteractiveGuide({
             <div className="mt-5">
               <motion.button
                 type="button"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-[14px] bg-[linear-gradient(145deg,#ff7a59,#f4b942)] px-4 py-3 text-[12px] font-bold text-white"
+                className="paper-button paper-button-primary inline-flex w-full items-center justify-center gap-2 px-4 py-2 text-[12px] font-semibold"
                 whileTap={{ scale: 0.98 }}
                 onClick={handleFinish}
               >
@@ -1423,7 +1411,7 @@ export function InteractiveGuide({
       {isCompletionVisible ? (
         <motion.div
           key="guide-complete-dialog"
-          className="fixed inset-0 z-[230] flex items-center justify-center bg-[rgba(30,25,21,0.2)] px-5 backdrop-blur-[4px]"
+          className="floatem-modal-backdrop fixed inset-0 z-[230] flex items-center justify-center px-4 py-3"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -1432,20 +1420,14 @@ export function InteractiveGuide({
             role="dialog"
             aria-modal="true"
             aria-label={copy("恭喜完成所有交互指引", "Congratulations on completing the interactive guide")}
-            className="paper-panel w-full max-w-[420px] rounded-[26px] border border-[rgba(213,198,180,0.9)] px-7 py-8 text-center shadow-[0_28px_64px_rgba(61,49,34,0.24)]"
-            initial={{ opacity: 0, y: 18, scale: 0.92 }}
+            className="floatem-dialog paper-panel w-full max-w-[420px] rounded-[26px] border border-[rgba(213,198,180,0.9)] px-7 py-8 text-center shadow-[0_28px_64px_rgba(61,49,34,0.24)]"
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ type: "spring", stiffness: 320, damping: 24 }}
+            transition={{ duration: 0.16 }}
           >
-            <motion.span
-              className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full bg-[linear-gradient(145deg,#ff7a59,#f4b942)] text-white shadow-[0_14px_30px_rgba(255,122,89,0.28)]"
-              animate={{ rotate: [0, -6, 6, 0], scale: [1, 1.08, 1] }}
-              transition={{ duration: 1.4 }}
-            >
-              <SparklesIcon size={28} />
-            </motion.span>
+            <span className="dialog-symbol"><SparklesIcon size={16} /></span>
             <h2 className="mt-5 font-display text-[25px] font-semibold tracking-[-0.04em] text-[var(--brown-strong)]">
-              {copy("恭喜完成所有交互指引", "You completed the interactive guide")}
+              {copy("指引已完成", "Guide complete")}
             </h2>
             <p className="mx-auto mt-3 max-w-[330px] text-[12px] leading-6 text-[var(--muted)]">
               {copy(
@@ -1455,7 +1437,7 @@ export function InteractiveGuide({
             </p>
             <motion.button
               type="button"
-              className="mt-6 inline-flex min-w-[150px] items-center justify-center gap-2 rounded-[14px] bg-[linear-gradient(145deg,#ff7a59,#f4b942)] px-5 py-3 text-[12px] font-bold text-white"
+              className="paper-button paper-button-primary mt-4 inline-flex min-w-[150px] items-center justify-center gap-2 px-4 py-2 text-[12px] font-semibold"
               whileTap={{ scale: 0.98 }}
               onClick={handleCompletionClose}
             >

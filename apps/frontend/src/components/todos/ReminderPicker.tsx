@@ -15,6 +15,7 @@ import {
   getDateTimePartsInTimeZone,
   formatDateKeyInTimeZone,
 } from "../../lib/timeZoneDate";
+import { withTimeout } from "../../lib/withTimeout";
 import { ChevronDownIcon, Clock3Icon, XIcon } from "../icons/AppIcons";
 
 type ReminderPickerProps = {
@@ -116,7 +117,7 @@ function ReminderTimeSelect({
         aria-haspopup="listbox"
         aria-controls={isOpen ? listboxId : undefined}
         data-no-window-drag="true"
-        className="flex w-full items-center justify-between gap-2 rounded-[12px] border border-[rgba(213,198,180,0.88)] bg-white/92 px-2.5 py-2 text-left text-[11.5px] font-semibold text-[var(--brown-strong)] outline-none focus:border-[rgba(47,107,255,0.45)]"
+        className="flex w-full items-center justify-between gap-2 rounded-[12px] border border-[var(--theme-border)] bg-[var(--theme-field-start)] px-2.5 py-2 text-left text-[11.5px] font-semibold text-[var(--brown-strong)] outline-none focus:border-[rgba(47,107,255,0.45)]"
         onClick={() => onOpenChange(!isOpen)}
       >
         <span className="min-w-0 truncate">{formatOption(value)}</span>
@@ -132,7 +133,7 @@ function ReminderTimeSelect({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 max-h-36 overflow-y-auto rounded-[14px] border border-[rgba(213,198,180,0.92)] bg-white p-1 shadow-[0_14px_28px_rgba(30,25,21,0.14)]"
+            className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 max-h-36 overflow-y-auto rounded-[14px] border border-[var(--theme-border)] bg-[var(--cream-strong)] p-1 shadow-[0_14px_28px_rgba(30,25,21,0.14)]"
           >
             {options.map((option) => {
               const selected = option === value;
@@ -151,7 +152,7 @@ function ReminderTimeSelect({
                     disabled
                       ? "cursor-not-allowed text-[rgba(30,25,21,0.32)]"
                       : selected
-                        ? "bg-[rgba(47,107,255,0.10)] text-[#2853C7]"
+                        ? "bg-[var(--theme-action-soft)] text-[var(--theme-action-text)]"
                         : "text-[var(--brown-strong)] hover:bg-[rgba(30,25,21,0.05)]"
                   }`}
                   onClick={() => {
@@ -382,7 +383,9 @@ export function ReminderPicker({
 
     try {
       const checkPermission = getFloatemBridge().checkNotificationPermission;
-      const permission = checkPermission ? await checkPermission({ language }) : { allowed: false };
+      const permission = checkPermission
+        ? await withTimeout(checkPermission({ language }), 15000, t.todos.notificationPermissionBody)
+        : { allowed: false };
       setShowPermissionWarning(!permission.allowed && !document.querySelector("[data-guide-dialog]"));
     } catch {
       setShowPermissionWarning(!document.querySelector("[data-guide-dialog]"));
@@ -406,7 +409,7 @@ export function ReminderPicker({
         data-action="todo-reminder"
         data-tooltip={tooltip ?? displayValue ?? (reminderAt ? t.todos.changeReminder : t.todos.setReminder)}
         data-no-window-drag="true"
-        className={`inline-flex max-w-full min-w-0 shrink items-center gap-1.5 rounded-full border px-2.5 py-1.25 text-[10.5px] font-semibold shadow-[0_7px_14px_rgba(61,49,34,0.08)] ${className}`}
+        className={`card-control inline-flex h-6.5 max-w-full min-w-6.5 shrink items-center justify-center gap-1.5 rounded-[6px] px-1.5 type-metadata-label ${className}`}
         whileHover={disabled ? undefined : { y: -1.5, scale: 1.02 }}
         whileTap={disabled ? undefined : { scale: 0.97 }}
         onPointerDown={(event) => event.stopPropagation()}
@@ -435,8 +438,8 @@ export function ReminderPicker({
                     role="dialog"
                     aria-modal="true"
                     aria-label={t.todos.dialogTitle}
-                    className="paper-panel w-full max-w-[336px] rounded-[20px] p-3 shadow-[0_26px_48px_rgba(30,25,21,0.22)]"
-                    initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                    className="floatem-dialog paper-panel w-full max-w-[336px] rounded-[20px] p-3 shadow-[0_26px_48px_rgba(30,25,21,0.22)]"
+                    initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.98, y: 8 }}
                     transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
@@ -472,7 +475,7 @@ export function ReminderPicker({
                       }}
                     >
                       <motion.div
-                        className="rounded-[14px] border border-[rgba(47,107,255,0.14)] bg-[rgba(47,107,255,0.05)] px-2.5 py-2"
+                        className="rounded-[14px] border border-[var(--theme-action-border)] bg-[var(--theme-action-soft)] px-2.5 py-2"
                         layout
                       >
                         <div className="flex items-baseline justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
@@ -537,8 +540,8 @@ export function ReminderPicker({
                                 option.disabled
                                   ? "cursor-not-allowed border-[rgba(213,198,180,0.52)] bg-[rgba(30,25,21,0.04)] text-[rgba(30,25,21,0.32)]"
                                   : isSelected
-                                    ? "border-[#E2A928] bg-[rgba(255,246,214,0.96)] text-[#76510B] shadow-[0_0_0_2px_rgba(226,169,40,0.32),0_8px_18px_rgba(226,169,40,0.16)]"
-                                    : "border-[rgba(213,198,180,0.9)] bg-white/84 text-[var(--brown-strong)]"
+                                    ? "border-[var(--theme-action-border)] bg-[var(--theme-action-soft)] text-[var(--theme-action-text)] ring-2 ring-[var(--theme-selection-ring)]"
+                                    : "border-[var(--theme-border)] bg-[var(--theme-field-start)] text-[var(--brown-strong)]"
                               }`}
                               whileHover={!option.disabled ? { y: -1, scale: 1.01 } : undefined}
                               whileTap={!option.disabled ? { scale: 0.98 } : undefined}
@@ -629,8 +632,8 @@ export function ReminderPicker({
                     role="alertdialog"
                     aria-modal="true"
                     aria-label={t.todos.notificationPermissionTitle}
-                    className="paper-panel w-full max-w-[336px] rounded-[20px] p-4 shadow-[0_26px_48px_rgba(30,25,21,0.22)]"
-                    initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                    className="floatem-dialog paper-panel w-full max-w-[336px] rounded-[20px] p-4 shadow-[0_26px_48px_rgba(30,25,21,0.22)]"
+                    initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.98, y: 6 }}
                     onClick={(event) => event.stopPropagation()}

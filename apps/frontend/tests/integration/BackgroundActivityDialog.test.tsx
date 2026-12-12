@@ -30,6 +30,13 @@ describe("BackgroundActivityDialog", () => {
     window.floatemHost = originalBridge;
   });
 
+  it("does not ask Debug users to enable an unused background agent", async () => {
+    getBackgroundActivityStatus.mockResolvedValue({ activationEpoch: 0, enabled: false, status: "developmentLocal" });
+    render(<BackgroundActivityDialog />);
+    await waitFor(() => expect(getBackgroundActivityStatus).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
   it("uses the Floatem dialog surface and opens the system background-item settings", async () => {
     getBackgroundActivityStatus.mockResolvedValue({ activationEpoch: 1, enabled: false, status: "requiresApproval" });
     render(<BackgroundActivityDialog />);

@@ -53,6 +53,7 @@ export type FloatemNativeBridge = HostBridge<RawLoadAllResult, NotesDocument, To
   clearFloatingCardGuides?: () => Promise<void>;
   getBackgroundActivityStatus?: () => Promise<BackgroundActivityStatus>;
   getSystemLanguage?: () => Promise<AppLanguage>;
+  getSystemLanguageInfo?: () => Promise<SystemLanguageInfo>;
   openBackgroundActivitySettings?: () => Promise<void>;
   setFloatingCardGuide?: (card: FloatingCardReference, guide: FloatingCardGuideState | null) => Promise<void>;
   testReminderNotification: (options?: {
@@ -64,6 +65,11 @@ export type FloatemNativeBridge = HostBridge<RawLoadAllResult, NotesDocument, To
   hidePanelWindow: () => Promise<void>;
 };
 
+export type SystemLanguageInfo = {
+  locale: string | null;
+  recommendedLanguage: AppLanguage;
+};
+
 export type FloatingCardGuideState = {
   instruction: string;
   phase: "pin" | "unpin" | "close" | "drag" | "resize" | "desktop";
@@ -73,7 +79,7 @@ export type FloatingCardGuideState = {
 export type BackgroundActivityStatus = {
   activationEpoch: number;
   enabled: boolean;
-  status: "enabled" | "requiresApproval" | "notRegistered" | "notFound" | "unknown";
+  status: "enabled" | "requiresApproval" | "notRegistered" | "notFound" | "developmentLocal" | "unknown";
 };
 
 declare global {
@@ -271,7 +277,7 @@ const browserBridge: FloatemNativeBridge = {
     // Browser preview keeps drag overlays inside the current tab.
   },
   async showFloatingCard(_payload: DragPreviewPayload) {
-    // Browser preview does not open separate floating card windows.
+    return false;
   },
   async closeFloatingCard(_card: FloatingCardReference) {
     // Browser preview does not open separate floating card windows.
@@ -329,6 +335,16 @@ export function detectSystemLanguage(languages?: readonly string[]): AppLanguage
 export async function getSystemLanguage(): Promise<AppLanguage> {
   const bridge = getFloatemBridge();
   return (await bridge.getSystemLanguage?.()) ?? detectSystemLanguage();
+}
+
+export async function getSystemLanguageInfo(): Promise<SystemLanguageInfo> {
+  const bridge = getFloatemBridge();
+  if (bridge.getSystemLanguageInfo) return bridge.getSystemLanguageInfo();
+  return {
+    // Older hosts report only the app recommendation, not the actual locale.
+    locale: isNativeFloatemHost() || typeof navigator === "undefined" ? null : navigator.languages[0] || navigator.language || null,
+    recommendedLanguage: await getSystemLanguage(),
+  };
 }
 
 export function isNativeFloatemHost() {

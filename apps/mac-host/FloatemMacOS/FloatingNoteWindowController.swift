@@ -43,6 +43,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
     private static let bridgeName = "floatemFloatingHost"
     private static let floatingCardStateEventName = "floatem:floating-card-state"
     private static let floatingCardGuideEventName = "floatem:floating-card-guide"
+    private static let floatingWindowThemeEventName = "floatem:floating-window-theme"
     private static let bridgeBootstrapScript = """
     (() => {
       // Suppress WebKit's default context menu but do not stop propagation, so
@@ -165,7 +166,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         setAlwaysOnTop() { return Promise.resolve(); },
         showDragPreview() { return Promise.resolve(); },
         hideDragPreview() { return Promise.resolve(); },
-        showFloatingCard() { return Promise.resolve(); },
+        showFloatingCard() { return Promise.resolve(false); },
         openNotificationSettings() { return send("openNotificationSettings"); },
         checkNotificationPermission(options = {}) { return send("checkNotificationPermission", options); },
         sendNotification() { return Promise.resolve(); },
@@ -226,6 +227,13 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
     private let webView: WKWebView
     private var isReady = false
     private var isContentReady = false
+    private var hasDispatchedPayload = false
+    private var payloadRevision = 0
+    private var isDragPreview = false
+    private var isDragPreviewVisible = false
+    private var shouldFocusOnPresentation = false
+    private var inactiveOpacityWorkItem: DispatchWorkItem?
+    private var isDimmed = false
     private var isDestroyed = false
     private var consecutiveWebContentTerminations = 0
     private var recoveryWorkItem: DispatchWorkItem?
@@ -235,6 +243,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
     private var minimumContentSize = NSSize(width: 1, height: 1)
     private var guideDeliveryGate = FloatingGuideDeliveryGate()
     private var pendingGuideState: [String: Any]?
+    private var pendingTheme: String?
     private var pendingPayload: Any?
     private var pendingShowFrame: NSRect?
     private(set) var isDesktopPinned = false
@@ -254,6 +263,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         )
 
         super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(applicationFocusChanged), name: NSApplication.didResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(applicationFocusChanged), name: NSApplication.didBecomeActiveNotification, object: nil)
 
         if Self.debugLifecycle {
             Self.lifecycle.info("createPanel(cardId=\(cardID, privacy: .public)) kind=\(cardKind, privacy: .public)")
@@ -288,6 +299,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         panel?.backgroundColor = .clear
         panel?.isOpaque = false
         panel?.alphaValue = 0.001
+        panel?.acceptsMouseMovedEvents = true
         panel?.hasShadow = false
         panel?.hidesOnDeactivate = false
         panel?.isFloatingPanel = true
@@ -306,6 +318,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
     }
 
     deinit {
+        NotificationCenter.default.removeObserver(self)
+        inactiveOpacityWorkItem?.cancel()
         recoveryWorkItem?.cancel()
         if !didRecordWebViewDestruction {
             FloatingWebViewResourcePool.shared.recordDestruction()
@@ -319,7 +333,25 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
 
     func updatePayload(_ payload: Any) {
         pendingPayload = payload
+        payloadRevision += 1
+        hasDispatchedPayload = false
         applyPendingPayloadIfPossible()
+    }
+
+    func updateTheme(_ theme: String) {
+        guard pendingTheme != theme else { return }
+        pendingTheme = theme
+        deliverThemeIfPossible()
+    }
+
+    private func deliverThemeIfPossible() {
+        guard !isDestroyed, guideDeliveryGate.canDeliver, let pendingTheme,
+              let json = jsonString(for: ["theme": pendingTheme])
+        else { return }
+
+        webView.evaluateJavaScript(
+            "window.dispatchEvent(new CustomEvent('\(Self.floatingWindowThemeEventName)', { detail: (\(json)).theme }));"
+        )
     }
 
     func reloadFrontendForUserAction() {
@@ -357,29 +389,64 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
     func focusWindow() {
         guard !isDestroyed, let panel else { return }
         panel.orderFrontRegardless()
-        if isDesktopPinned {
-            panel.makeFirstResponder(webView)
-            return
-        }
-        panel.makeKey()
         focusWebView()
     }
 
+    func prepareDragPreview(payload: [String: Any], frame: NSRect) {
+        guard !isDestroyed, let panel else { return }
+        isDragPreview = true
+        panel.ignoresMouseEvents = true
+        minimumContentSize = frame.size
+        positionWindow(frame)
+        panel.alphaValue = 0.001
+        // Keep WebKit rendering while the local drag overlay is still in the main window.
+        panel.orderFrontRegardless()
+        updatePayload(payload)
+    }
+
+    func moveDragPreview(frame: NSRect, visible: Bool) {
+        guard isDragPreview, let panel else { return }
+        positionWindow(frame)
+        isDragPreviewVisible = visible
+        let alpha: CGFloat = isContentReady && visible ? 1 : 0.001
+        if panel.alphaValue != alpha {
+            panel.alphaValue = alpha
+        }
+    }
+
+    func commitDragPreview(frame: NSRect) {
+        guard isDragPreview, let panel else { return }
+        moveDragPreview(frame: frame, visible: true)
+        isDragPreview = false
+        panel.ignoresMouseEvents = false
+        onFrameChange?(panel.frame)
+        focusWindow()
+    }
+
     func showWindow(frame: NSRect, updateMinimumSize: Bool = true) {
-        guard !isDestroyed else { return }
-        guard let panel else { return }
+        guard !isDestroyed, let panel else { return }
         if updateMinimumSize {
             minimumContentSize = frame.size
         }
-        pendingShowFrame = frame
-        panel.setFrame(frame, display: true)
-        guard isContentReady else {
-            panel.alphaValue = 0.001
-            panel.orderFrontRegardless()
-            return
-        }
-        panel.alphaValue = 1
+        positionWindow(frame)
+        shouldFocusOnPresentation = true
+        panel.alphaValue = isContentReady ? 1 : 0.001
         panel.orderFrontRegardless()
+        if isContentReady {
+            focusPresentedWindowIfNeeded()
+        }
+    }
+
+    private func positionWindow(_ frame: NSRect) {
+        pendingShowFrame = frame
+        if let panel, panel.frame != frame {
+            panel.setFrame(frame, display: true, animate: false)
+        }
+    }
+
+    private func focusPresentedWindowIfNeeded() {
+        guard shouldFocusOnPresentation else { return }
+        shouldFocusOnPresentation = false
         if !isDesktopPinned {
             focusWebView()
         }
@@ -388,6 +455,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
     func closeWindow() {
         guard !isDestroyed else { return }
         isDestroyed = true
+        inactiveOpacityWorkItem?.cancel()
+        inactiveOpacityWorkItem = nil
         recoveryWorkItem?.cancel()
 
         if Self.debugLifecycle {
@@ -487,10 +556,11 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         // Instead, implement a manual event-tracking loop that
         // reads mouse drag events and moves the panel frame.
         let initialMouse = NSEvent.mouseLocation
-        guard let panel else {
+        guard !isDestroyed, NSEvent.pressedMouseButtons & 1 != 0, let panel else {
             return nil
         }
 
+        focusWebView()
         let initialOrigin = panel.frame.origin
         let eventMask: NSEvent.EventTypeMask = [.leftMouseDragged, .leftMouseUp]
 
@@ -498,13 +568,14 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
 
         var mouseUpEvent: NSEvent?
 
-        while true {
+        while !isDestroyed && panel.isVisible {
             guard let event = NSApp.nextEvent(
                 matching: eventMask,
-                until: .distantFuture,
+                until: Date(timeIntervalSinceNow: 0.05),
                 inMode: .eventTracking,
                 dequeue: true
             ) else {
+                if NSEvent.pressedMouseButtons & 1 == 0 { break }
                 continue
             }
 
@@ -547,8 +618,34 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         // next pointerDown can start another drag.
         focusWebView()
 
-        if let mouseUpEvent {
-            NSApp.postEvent(mouseUpEvent, atStart: false)
+        guard let panel else { return }
+        // Deliver the consumed release to this panel now. Posting it at the
+        // queue tail can put an old mouseUp behind the next mouseDown.
+        if let release = NSEvent.mouseEvent(
+            with: .leftMouseUp,
+            location: panel.convertPoint(fromScreen: NSEvent.mouseLocation),
+            modifierFlags: mouseUpEvent?.modifierFlags ?? [],
+            timestamp: mouseUpEvent?.timestamp ?? ProcessInfo.processInfo.systemUptime,
+            windowNumber: panel.windowNumber, context: nil,
+            eventNumber: mouseUpEvent?.eventNumber ?? 0, clickCount: 1, pressure: 0
+        ) {
+            panel.sendEvent(release)
+        }
+        refreshPointerAppearance()
+    }
+
+    private func refreshPointerAppearance() {
+        guard let panel, panel.isKeyWindow, panel.isVisible else { return }
+        panel.invalidateCursorRects(for: webView)
+        if let moved = NSEvent.mouseEvent(
+            with: .mouseMoved,
+            location: panel.convertPoint(fromScreen: NSEvent.mouseLocation),
+            modifierFlags: NSEvent.modifierFlags,
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: panel.windowNumber, context: nil,
+            eventNumber: 0, clickCount: 0, pressure: 0
+        ) {
+            panel.sendEvent(moved)
         }
     }
 
@@ -600,7 +697,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
             height: nextHeight
         )
 
-        if let visibleFrame = (panel.screen ?? NSScreen.screens.first { $0.frame.intersects(currentFrame) })?.visibleFrame {
+        if isContentReady, !isDragPreview,
+           let visibleFrame = (panel.screen ?? NSScreen.screens.first { $0.frame.intersects(currentFrame) })?.visibleFrame {
             let maxX = max(visibleFrame.minX, visibleFrame.maxX - nextWidth)
             nextFrame.origin.x = min(max(nextFrame.origin.x, visibleFrame.minX), maxX)
         }
@@ -612,7 +710,9 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
             display: true
         )
         pendingShowFrame = nextFrame
-        panel.orderFrontRegardless()
+        if !isDragPreview {
+            panel.orderFrontRegardless()
+        }
         onFrameChange?(nextFrame)
     }
 
@@ -647,6 +747,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         guard !isDestroyed else { return }
         isReady = false
         isContentReady = false
+        hasDispatchedPayload = false
+        payloadRevision += 1
         guideDeliveryGate.navigationDidStart()
     }
 
@@ -654,8 +756,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         guard !isDestroyed else { return }
         isReady = true
         guideDeliveryGate.navigationDidFinish()
+        deliverThemeIfPossible()
         applyPendingPayloadIfPossible()
-        focusWebView()
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -664,6 +766,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         consecutiveWebContentTerminations += 1
         isReady = false
         isContentReady = false
+        hasDispatchedPayload = false
+        payloadRevision += 1
         guideDeliveryGate.navigationDidStart()
         panel?.alphaValue = 0.001
         Self.lifecycle.error("Floating WebView content process terminated. cardId=\(self.cardID, privacy: .public) consecutiveTerminations=\(self.consecutiveWebContentTerminations)")
@@ -693,11 +797,6 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
             return
         }
 
-        if isDesktopPinned {
-            panel.makeFirstResponder(webView)
-            return
-        }
-
         NSApp.activate(ignoringOtherApps: true)
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -706,6 +805,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
 
     private func configurePanelForGlobalOverlay() {
         guard let panel else { return }
+        panel.animationBehavior = .none
         panel.isFloatingPanel = true
         panel.collectionBehavior = MainWindowController.overlayCollectionBehavior
         panel.level = NSWindow.Level(
@@ -735,6 +835,9 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
             return
         }
 
+        inactiveOpacityWorkItem?.cancel()
+        inactiveOpacityWorkItem = nil
+        isDimmed = false
         let frame = oldPanel.frame
         let wasVisible = oldPanel.isVisible
         let alphaValue = oldPanel.alphaValue
@@ -762,6 +865,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         replacement.backgroundColor = .clear
         replacement.isOpaque = false
         replacement.alphaValue = alphaValue
+        replacement.acceptsMouseMovedEvents = true
         replacement.hasShadow = false
         replacement.hidesOnDeactivate = false
         replacement.becomesKeyOnlyIfNeeded = desktopPinned
@@ -786,6 +890,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
 
         if wasVisible {
             replacement.orderFrontRegardless()
+            updateFocusOpacity()
         }
     }
 
@@ -881,6 +986,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
                 consecutiveWebContentTerminations = 0
             }
             guideDeliveryGate.frontendDidBecomeReady()
+            deliverThemeIfPossible()
             // React reports readiness only after both floating-card listeners
             // are installed. Replaying here makes initial window creation,
             // reloads, desktop pinning, and launch-at-login dialogs consume
@@ -943,21 +1049,27 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
             }
         case "saveNotes":
             do {
-                try onSaveNotes?(params["cards"] ?? [])
+                if !isDragPreview {
+                    try onSaveNotes?(params["cards"] ?? [])
+                }
                 resolveBridgeRequest(id: requestID, ok: true, result: NSNull())
             } catch {
                 resolveBridgeRequest(id: requestID, ok: false, result: error.localizedDescription)
             }
         case "saveTodos":
             do {
-                try onSaveTodos?(params["todos"] ?? [])
+                if !isDragPreview {
+                    try onSaveTodos?(params["todos"] ?? [])
+                }
                 resolveBridgeRequest(id: requestID, ok: true, result: NSNull())
             } catch {
                 resolveBridgeRequest(id: requestID, ok: false, result: error.localizedDescription)
             }
         case "saveSettings":
             do {
-                try onSaveSettings?(params["settings"] ?? [:])
+                if !isDragPreview {
+                    try onSaveSettings?(params["settings"] ?? [:])
+                }
                 resolveBridgeRequest(id: requestID, ok: true, result: NSNull())
             } catch {
                 resolveBridgeRequest(id: requestID, ok: false, result: error.localizedDescription)
@@ -1034,6 +1146,52 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         }
     }
 
+    func windowDidBecomeKey(_ notification: Notification) {
+        if !isDestroyed, !isDragPreview, let panel {
+            panel.makeFirstResponder(webView)
+            refreshPointerAppearance()
+        }
+        updateFocusOpacity()
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        updateFocusOpacity()
+    }
+
+    @objc private func applicationFocusChanged(_ notification: Notification) {
+        updateFocusOpacity()
+    }
+
+    private func updateFocusOpacity() {
+        guard !isDestroyed, !isDragPreview, isContentReady, let panel, panel.isVisible else { return }
+        if panel.isKeyWindow && NSApp.isActive {
+            inactiveOpacityWorkItem?.cancel()
+            inactiveOpacityWorkItem = nil
+            isDimmed = false
+            animateOpacity(1, duration: 0.18)
+        } else if inactiveOpacityWorkItem == nil && !isDimmed {
+            let work = DispatchWorkItem { [weak self, weak panel] in
+                guard let self, let panel, !self.isDestroyed, self.panel === panel,
+                      !self.isDragPreview, panel.isVisible,
+                      !(panel.isKeyWindow && NSApp.isActive) else { return }
+                self.inactiveOpacityWorkItem = nil
+                self.isDimmed = true
+                self.animateOpacity(0.65, duration: 0.8)
+            }
+            inactiveOpacityWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
+        }
+    }
+
+    private func animateOpacity(_ alpha: CGFloat, duration: TimeInterval) {
+        guard let panel else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            panel.animator().alphaValue = alpha
+        }
+    }
+
     func windowDidMove(_ notification: Notification) {
         guard let panel else {
             return
@@ -1075,33 +1233,49 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         guard
             !isDestroyed,
             isReady,
+            guideDeliveryGate.canDeliver,
+            !hasDispatchedPayload,
             let payload = pendingPayload,
             let json = jsonString(for: payload)
         else {
             return
         }
 
+        hasDispatchedPayload = true
+        let revision = payloadRevision
         webView.callAsyncJavaScript(
             """
             window.__FLOATEM_FLOATING_CARD_STATE__ = \(json);
             window.dispatchEvent(new CustomEvent('\(Self.floatingCardStateEventName)', { detail: \(json) }));
-            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const afterPaint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            await afterPaint();
+            if (!document.querySelector('[data-floating-card-ready]')) {
+              await new Promise((resolve) => {
+                const observer = new MutationObserver(() => {
+                  if (!document.querySelector('[data-floating-card-ready]')) return;
+                  observer.disconnect();
+                  resolve();
+                });
+                observer.observe(document.body, { subtree: true, attributes: true, childList: true });
+              });
+            }
+            await document.fonts.ready;
+            await afterPaint();
             return true;
             """,
             arguments: [:],
             in: nil,
             in: .page,
             completionHandler: { [weak self] result in
-                guard let self, !self.isDestroyed, case .success = result else { return }
+                guard let self, !self.isDestroyed, revision == self.payloadRevision, case .success = result else { return }
                 self.isContentReady = true
                 if self.guideDeliveryGate.canDeliver {
                     self.emitGuideState(self.pendingGuideState)
                 }
-                guard let panel = self.panel, let frame = self.pendingShowFrame else { return }
-                panel.setFrame(frame, display: true)
-                panel.alphaValue = 1
-                panel.orderFrontRegardless()
-                self.focusWebView()
+                guard let panel = self.panel, self.pendingShowFrame != nil else { return }
+                panel.alphaValue = !self.isDragPreview || self.isDragPreviewVisible ? (self.isDimmed ? 0.65 : 1) : 0.001
+                self.focusPresentedWindowIfNeeded()
+                self.updateFocusOpacity()
             }
         )
     }

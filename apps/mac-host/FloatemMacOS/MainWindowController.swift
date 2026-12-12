@@ -41,7 +41,6 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     private let launchAtLoginManager: LaunchAtLoginManager
     private let panel: FloatingPanel
     private let webViewController: WebViewController
-    private let dragPreviewWindowController = DragPreviewWindowController()
     private let logger = Logger(subsystem: "com.floatem.app", category: "Window")
     private static let lifecycle = Logger(subsystem: "com.floatem.floating", category: "Lifecycle")
     private static let pipeline = Logger(subsystem: "com.floatem.floating", category: "Pipeline")
@@ -56,6 +55,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     }()
 
     private var lastHotKeyPressTimestamp: CFAbsoluteTime = 0
+    private var windowTheme: String?
     private var activeTextColorPanelRequestID: String?
     private var isEditableInputActive = false
     private var isTextCompositionActive = false
@@ -65,6 +65,9 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     private var appDidBecomeActiveObserver: NSObjectProtocol?
     private var activeScreenColorSampler: AnyObject?
     private var dragPreviewTimer: Timer?
+    private var dragReleaseMonitor: Any?
+    private var dragReleaseLocation: CGPoint?
+    private var dragPreviewController: FloatingNoteWindowController?
     private var activeDragPreviewSession: DragPreviewSession?
     private var isDragPreviewDockZoneActive = false
     private var floatingCardWindowControllers: [String: FloatingNoteWindowController] = [:]
@@ -169,6 +172,10 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         panel.backgroundColor = color
         panel.appearance = NSAppearance(named: .aqua)
         webViewController.setHostBackgroundColor(color)
+        guard windowTheme != theme else { return }
+        windowTheme = theme
+        floatingCardWindowControllers.values.forEach { $0.updateTheme(theme) }
+        dragPreviewController?.updateTheme(theme)
     }
 
     private static func windowColor(for theme: String) -> NSColor {
@@ -190,6 +197,9 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
     deinit {
         dragPreviewTimer?.invalidate()
+        if let dragReleaseMonitor {
+            NSEvent.removeMonitor(dragReleaseMonitor)
+        }
 
         if let spaceObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
@@ -209,6 +219,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     }
 
     func installSavedHotKey() {
+        guard (try? storage.loadSettings()["hasCompletedFirstRunSetup"] as? Bool) == true else { return }
         do {
             let savedShortcut = try storage.currentHotkey()
             try hotKeyAgentManager.configure(shortcut: savedShortcut)
@@ -219,9 +230,11 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
     func recoverAfterSystemWake() {
         logger.notice("Restoring Floatem services after system wake.")
-        hotKeyAgentManager.reconnectAfterSystemWake(
-            shortcut: (try? storage.currentHotkey()) ?? GlobalHotKeyManager.defaultShortcut
-        )
+        if (try? storage.loadSettings()["hasCompletedFirstRunSetup"] as? Bool) == true {
+            hotKeyAgentManager.reconnectAfterSystemWake(
+                shortcut: (try? storage.currentHotkey()) ?? GlobalHotKeyManager.defaultShortcut
+            )
+        }
         webViewController.recoverAfterSystemWake()
         floatingCardWindowControllers.values.forEach { $0.recoverAfterSystemWake() }
 
@@ -234,7 +247,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         do {
             let todos = try storage.loadTodos()
             let settings = try storage.loadSettings()
-            syncTodoReminderNotifications(todos: todos, settings: settings, requestAuthorizationIfNeeded: true)
+            syncTodoReminderNotifications(todos: todos, settings: settings, requestAuthorizationIfNeeded: false)
         } catch {
             logger.error("Failed to sync saved todo reminders. error=\(error.localizedDescription, privacy: .public)")
         }
@@ -342,7 +355,9 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         settingsDictionary["launchAtLogin"] = launchAtLoginManager.isEnabled
 
         try storage.saveSettings(settingsDictionary)
-        try hotKeyAgentManager.configure(shortcut: settingsDictionary["hotkey"] as? String ?? fallbackShortcut)
+        if settingsDictionary["hasCompletedFirstRunSetup"] as? Bool == true {
+            try hotKeyAgentManager.configure(shortcut: settingsDictionary["hotkey"] as? String ?? fallbackShortcut)
+        }
         let todos = try storage.loadTodos()
         let savedSettings = try storage.loadSettings()
         syncTodoReminderNotifications(todos: todos, settings: savedSettings, requestAuthorizationIfNeeded: false)
@@ -556,7 +571,9 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
     func showDragPreviewFromBridge(_ payload: Any) throws {
         guard let payloadDictionary = payload as? [String: Any],
-              let session = DragPreviewSession(payload: payloadDictionary)
+              let session = DragPreviewSession(payload: payloadDictionary),
+              ["note", "todo"].contains(session.cardKind),
+              !session.cardID.isEmpty
         else {
             throw FloatemBridgeError.invalidParameters("Floatem expected a valid drag preview payload from JavaScript.")
         }
@@ -565,9 +582,22 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
             Self.pipeline.info("showDragPreview(kind=\(session.cardKind, privacy: .public), cardId=\(session.cardID, privacy: .public))")
         }
 
-        setDragPreviewDockZoneActive(false, session: activeDragPreviewSession)
+        hideDragPreviewFromBridge()
         activeDragPreviewSession = session
-        dragPreviewWindowController.updatePayload(payloadDictionary)
+        let controller = FloatingNoteWindowController(cardKind: session.cardKind, cardID: session.cardID)
+        configureFloatingCardController(controller)
+        dragPreviewController = controller
+        controller.prepareDragPreview(
+            payload: payloadDictionary,
+            frame: floatingCardFrame(for: NSEvent.mouseLocation, session: session)
+        )
+        if dragReleaseMonitor == nil {
+            dragReleaseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
+                self?.dragReleaseLocation = event.window?.convertPoint(toScreen: event.locationInWindow)
+                    ?? event.locationInWindow
+                return event
+            }
+        }
         updateDragPreviewWindow()
         ensureDragPreviewTimer()
     }
@@ -579,12 +609,12 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
         setDragPreviewDockZoneActive(false, session: activeDragPreviewSession)
         activeDragPreviewSession = nil
-        dragPreviewTimer?.invalidate()
-        dragPreviewTimer = nil
-        dragPreviewWindowController.hidePreview()
+        stopDragPreviewTracking()
+        dragPreviewController?.closeWindow()
+        dragPreviewController = nil
     }
 
-    func showFloatingCardFromBridge(_ payload: Any) throws {
+    func showFloatingCardFromBridge(_ payload: Any) throws -> Bool {
         try presentFloatingCard(payload, ignoreMainPanelDropZone: false)
     }
 
@@ -607,11 +637,12 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         !existingKeys.contains(floatingCardKey(kind: reference.entityKind.rawValue, id: reference.entityID))
     }
 
+    @discardableResult
     private func presentFloatingCard(
         _ payload: Any,
         ignoreMainPanelDropZone: Bool,
         restoredFrame: NSRect? = nil
-    ) throws {
+    ) throws -> Bool {
         guard
             let payloadDictionary = payload as? [String: Any],
             let kind = payloadDictionary["kind"] as? String,
@@ -622,16 +653,77 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
             throw FloatemBridgeError.invalidParameters("Floatem expected a valid floating card payload from JavaScript.")
         }
 
-        let mouseLocation = NSEvent.mouseLocation
-        let cardFrameAtDrop = floatingCardFrame(for: mouseLocation, session: session)
+        let mouseLocation = ignoreMainPanelDropZone ? NSEvent.mouseLocation : dragReleaseLocation ?? NSEvent.mouseLocation
+        let key = Self.floatingCardKey(kind: kind, id: cardID)
+        let existingController = floatingCardWindowControllers[key]
+        let previewSession = activeDragPreviewSession
+        let isMatchingPreview = !ignoreMainPanelDropZone && existingController == nil
+            && previewSession?.cardKind == kind && previewSession?.cardID == cardID
+        let previewController = isMatchingPreview ? dragPreviewController : nil
+        let placementSession = previewController == nil ? session : (previewSession ?? session)
+        let cardFrameAtDrop = floatingCardFrame(
+            for: mouseLocation,
+            session: placementSession,
+            contentSize: previewController?.currentFrame.size
+        )
         if !ignoreMainPanelDropZone && panel.isVisible && cardFrameAtDrop.intersects(panel.frame) {
-            return
+            hideDragPreviewFromBridge()
+            return false
         }
 
+        let controller = previewController ?? existingController ?? FloatingNoteWindowController(cardKind: kind, cardID: cardID)
+        if previewController != nil {
+            // Transfer ownership before clearing the drag, which destroys unused previews.
+            dragPreviewController = nil
+        } else {
+            configureFloatingCardController(controller)
+        }
         hideDragPreviewFromBridge()
 
+        floatingCardWindowControllers[key] = controller
+        if let guide = floatingCardGuideStates[key] {
+            controller.updateGuideState(guide)
+        }
+        if Self.debugLifecycle {
+            Self.lifecycle.info("panelCreated(cardId=\(cardID, privacy: .public)) kind=\(kind, privacy: .public)")
+            logRemainingFloatingPanelCount()
+        }
+        let defaultCardFrame = cardFrameAtDrop
+        let savedState = ignoreMainPanelDropZone
+            ? (try? storage.floatingWindowStates())?.first {
+                $0.entityKind.rawValue == kind && $0.entityID == cardID
+            }
+            : nil
+        let cardFrame = restoredFrame ?? ScreenPlacementResolver.initialFloatingFrame(
+            dragFrame: defaultCardFrame,
+            savedState: savedState,
+            restoreSavedPlacement: ignoreMainPanelDropZone,
+            screens: ScreenPlacementResolver.currentScreens()
+        )
+        let resolvedPayload = ignoreMainPanelDropZone
+            ? Self.floatingCardPayload(payloadDictionary, matching: cardFrame)
+            : payloadDictionary
+        floatingCardPayloads[key] = resolvedPayload
+        if previewController != nil {
+            controller.commitDragPreview(frame: cardFrame)
+        } else {
+            controller.updatePayload(resolvedPayload)
+            if resolvedPayload["desktopPinned"] as? Bool == true {
+                controller.setDesktopPinned(true)
+            }
+            controller.showWindow(frame: cardFrame)
+        }
+        emitFloatingCardsState()
+        return true
+    }
+
+    private func configureFloatingCardController(_ controller: FloatingNoteWindowController) {
+        if let windowTheme {
+            controller.updateTheme(windowTheme)
+        }
+        let kind = controller.cardKind
+        let cardID = controller.cardID
         let key = Self.floatingCardKey(kind: kind, id: cardID)
-        let controller = floatingCardWindowControllers[key] ?? FloatingNoteWindowController(cardKind: kind, cardID: cardID)
         controller.onClose = { [weak self] itemKind, id in
             Task { @MainActor [weak self] in
                 self?.closeFloatingCardFromBridge(kind: itemKind, id: id)
@@ -660,14 +752,16 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
             return try self.getDesktopWidgetStateFromBridge(kind: itemKind, id: id)
         }
         controller.onFrameChange = { [weak self, weak controller] frame in
-            guard let self, let entityKind = FloatemEntityKind(rawValue: kind) else { return }
+            guard let self, let controller, self.floatingCardWindowControllers[key] === controller,
+                  let entityKind = FloatemEntityKind(rawValue: kind)
+            else { return }
             let state = ScreenPlacementResolver.state(
                 for: WidgetEntityReference(entityKind: entityKind, entityID: cardID),
                 frame: frame,
-                isAlwaysOnTop: controller?.isDesktopPinned != true
+                isAlwaysOnTop: !controller.isDesktopPinned
             )
             try? self.storage.saveFloatingWindowState(state)
-            if controller?.isDesktopPinned == true {
+            if controller.isDesktopPinned {
                 try? self.storage.saveDesktopPanelState(DesktopPanelState(windowState: state))
             }
         }
@@ -699,7 +793,13 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
                 return
             }
 
-            try self.saveSettings(settings)
+            // Floating cards may have loaded their settings before the latest theme change.
+            if let theme = self.windowTheme, var currentSettings = settings as? [String: Any] {
+                currentSettings["theme"] = theme
+                try self.saveSettings(currentSettings)
+            } else {
+                try self.saveSettings(settings)
+            }
         }
         controller.onReadClipboardText = { [weak self] in
             self?.readClipboardText() ?? ""
@@ -730,36 +830,6 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
             return try await self.checkNotificationPermission(language: language)
         }
-        floatingCardWindowControllers[key] = controller
-        if let guide = floatingCardGuideStates[key] {
-            controller.updateGuideState(guide)
-        }
-        if Self.debugLifecycle {
-            Self.lifecycle.info("panelCreated(cardId=\(cardID, privacy: .public)) kind=\(kind, privacy: .public)")
-            logRemainingFloatingPanelCount()
-        }
-        let defaultCardFrame = cardFrameAtDrop
-        let savedState = ignoreMainPanelDropZone
-            ? (try? storage.floatingWindowStates())?.first {
-                $0.entityKind.rawValue == kind && $0.entityID == cardID
-            }
-            : nil
-        let cardFrame = restoredFrame ?? ScreenPlacementResolver.initialFloatingFrame(
-            dragFrame: defaultCardFrame,
-            savedState: savedState,
-            restoreSavedPlacement: ignoreMainPanelDropZone,
-            screens: ScreenPlacementResolver.currentScreens()
-        )
-        let resolvedPayload = ignoreMainPanelDropZone
-            ? Self.floatingCardPayload(payloadDictionary, matching: cardFrame)
-            : payloadDictionary
-        floatingCardPayloads[key] = resolvedPayload
-        controller.updatePayload(resolvedPayload)
-        if resolvedPayload["desktopPinned"] as? Bool == true {
-            controller.setDesktopPinned(true)
-        }
-        controller.showWindow(frame: cardFrame)
-        emitFloatingCardsState()
     }
 
     func closeFloatingCardFromBridge(kind: String, id: String) {
@@ -792,6 +862,9 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         }
         emitFloatingCardsState()
 
+        // An explicit pin action transfers input to the replacement panel.
+        // Automatic desktop-card restoration does not use this bridge path.
+        controller.focusWindow()
         let launchAtLoginEnabled = launchAtLoginManager.isEnabled
         return [
             "pinned": pinned,
@@ -876,6 +949,8 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     }
 
     func startFloatingCardDragFromBridge(kind: String, id: String) {
+        // WebKit bridge delivery can arrive after a fast click has ended.
+        guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
         guard let controller = floatingCardWindowControllers[Self.floatingCardKey(kind: kind, id: id)] else {
             logger.error("[FLT:DOCK] controller not found for key kind=\(kind, privacy: .public) id=\(id, privacy: .public)")
             return
@@ -1101,6 +1176,16 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         return false
     }
 
+    private func stopDragPreviewTracking() {
+        dragPreviewTimer?.invalidate()
+        dragPreviewTimer = nil
+        if let dragReleaseMonitor {
+            NSEvent.removeMonitor(dragReleaseMonitor)
+            self.dragReleaseMonitor = nil
+        }
+        dragReleaseLocation = nil
+    }
+
     private func ensureDragPreviewTimer() {
         guard dragPreviewTimer == nil else {
             return
@@ -1114,21 +1199,15 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     }
 
     private func updateDragPreviewWindow() {
-        guard let session = activeDragPreviewSession else {
-            dragPreviewWindowController.hidePreview()
-            return
-        }
+        guard let session = activeDragPreviewSession, let controller = dragPreviewController else { return }
 
-        let mouseLocation = NSEvent.mouseLocation
+        let mouseLocation = dragReleaseLocation ?? NSEvent.mouseLocation
         let isInDockZone = panel.isVisible && panel.frame.contains(mouseLocation)
         setDragPreviewDockZoneActive(isInDockZone, session: session, mouseLocation: mouseLocation)
-
-        if isInDockZone {
-            dragPreviewWindowController.hidePreview()
-            return
-        }
-
-        dragPreviewWindowController.showPreview(frame: dragPreviewFrame(for: mouseLocation, session: session))
+        controller.moveDragPreview(
+            frame: floatingCardFrame(for: mouseLocation, session: session, contentSize: controller.currentFrame.size),
+            visible: !isInDockZone
+        )
     }
 
     private func setDragPreviewDockZoneActive(
@@ -1155,21 +1234,17 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         }
     }
 
-    private func dragPreviewFrame(for mouseLocation: CGPoint, session: DragPreviewSession) -> NSRect {
-        NSRect(
-            x: mouseLocation.x - session.pointerOffset.x - DragPreviewSession.windowPadding,
-            y: mouseLocation.y - session.windowHeight + session.pointerOffset.y + DragPreviewSession.windowPadding,
-            width: session.windowWidth,
-            height: session.windowHeight
-        )
-    }
-
-    private func floatingCardFrame(for mouseLocation: CGPoint, session: DragPreviewSession) -> NSRect {
-        NSRect(
+    private func floatingCardFrame(
+        for mouseLocation: CGPoint,
+        session: DragPreviewSession,
+        contentSize: NSSize? = nil
+    ) -> NSRect {
+        let size = contentSize ?? NSSize(width: session.contentWidth, height: session.contentHeight)
+        return NSRect(
             x: mouseLocation.x - session.pointerOffset.x,
-            y: mouseLocation.y - session.contentHeight + session.pointerOffset.y,
-            width: session.contentWidth,
-            height: session.contentHeight
+            y: mouseLocation.y - size.height + session.pointerOffset.y,
+            width: size.width,
+            height: size.height
         )
     }
 
@@ -1386,10 +1461,6 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     }
 
     private struct DragPreviewSession {
-        static let windowPadding: CGFloat = 16
-
-        let windowWidth: CGFloat
-        let windowHeight: CGFloat
         let contentWidth: CGFloat
         let contentHeight: CGFloat
         let pointerOffset: CGPoint
@@ -1412,8 +1483,6 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
             self.contentWidth = width
             self.contentHeight = height
-            self.windowWidth = width + Self.windowPadding * 2
-            self.windowHeight = height + Self.windowPadding * 2
             self.pointerOffset = CGPoint(x: offsetX, y: offsetY)
             self.cardKind = payload["kind"] as? String ?? ""
             switch cardKind {

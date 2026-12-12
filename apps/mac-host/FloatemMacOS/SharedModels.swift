@@ -7,10 +7,16 @@ enum FloatemSharedContainer {
     static let currentSchemaVersion = 1
 
     static func containerURL(fileManager: FileManager = .default) -> URL? {
+        #if FLOATEM_DEBUG_ISOLATED
+        // Debug uses its own bundle-specific Application Support directory,
+        // including when development signing grants the production App Group.
+        return nil
+        #else
         guard hasAppGroupEntitlement() else {
             return nil
         }
         return fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)
+        #endif
     }
 
     private static func hasAppGroupEntitlement() -> Bool {

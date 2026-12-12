@@ -61,6 +61,34 @@ final class FloatemCoreTests: XCTestCase {
         controller.closeWindow()
     }
 
+    @MainActor
+    func testDragPreviewBecomesInteractiveUsingTheSamePanelAndWebView() throws {
+        let controller = FloatingNoteWindowController(cardKind: "note", cardID: "handoff-test")
+        defer { controller.closeWindow() }
+
+        let startFrame = NSRect(x: 120, y: 180, width: 243, height: 157)
+        let dropFrame = startFrame.offsetBy(dx: 100, dy: 70)
+        controller.prepareDragPreview(payload: ["kind": "note"], frame: startFrame)
+        controller.moveDragPreview(frame: dropFrame, visible: true)
+
+        let panel = try XCTUnwrap(NSApp.windows.first { $0.frame == dropFrame && $0.ignoresMouseEvents })
+        let webView = try XCTUnwrap(panel.contentView?.subviews.first)
+        let windowNumber = panel.windowNumber
+        controller.commitDragPreview(frame: dropFrame)
+
+        XCTAssertFalse(panel.ignoresMouseEvents)
+        XCTAssertEqual(panel.windowNumber, windowNumber)
+        XCTAssertEqual(controller.currentFrame, dropFrame)
+        XCTAssertTrue(panel.contentView?.subviews.first === webView)
+        XCTAssertTrue(panel.firstResponder === webView)
+
+        controller.setDesktopPinned(true)
+        let desktopPanel = try XCTUnwrap(NSApp.windows.first { $0 is DesktopCardPanel && $0.frame == dropFrame })
+        controller.focusWindow()
+        XCTAssertTrue(desktopPanel.firstResponder === webView)
+        XCTAssertEqual(desktopPanel.level, MainWindowController.desktopCardPanelLevel)
+    }
+
     func testFloatingGuideDeliveryWaitsForNavigationAndFrontendReadiness() {
         var gate = FloatingGuideDeliveryGate()
 
@@ -345,12 +373,13 @@ final class FloatemCoreTests: XCTestCase {
         XCTAssertTrue(user.shouldShowAtDidFinish(isApplicationActive: false, launchAtLoginEnabled: false))
 
         var automatic = LaunchContextResolver(arguments: ["Floatem"], environment: [:])
-        XCTAssertFalse(automatic.shouldShowAtDidFinish(isApplicationActive: false, launchAtLoginEnabled: false))
-        XCTAssertTrue(automatic.shouldShowForActivation(launchAtLoginEnabled: false))
+        XCTAssertTrue(automatic.shouldShowAtDidFinish(isApplicationActive: false, launchAtLoginEnabled: false))
+        XCTAssertFalse(automatic.shouldShowForActivation(launchAtLoginEnabled: false))
 
-        var backgroundLogin = LaunchContextResolver(arguments: ["Floatem"], environment: [:])
-        XCTAssertFalse(backgroundLogin.shouldShowAtDidFinish(isApplicationActive: false, launchAtLoginEnabled: true))
-        XCTAssertFalse(backgroundLogin.consumedInitialActivation)
+        var userWithLoginEnabled = LaunchContextResolver(arguments: ["Floatem"], environment: [:])
+        XCTAssertTrue(userWithLoginEnabled.shouldShowAtDidFinish(isApplicationActive: false, launchAtLoginEnabled: true))
+        XCTAssertTrue(userWithLoginEnabled.consumedInitialActivation)
+        XCTAssertFalse(userWithLoginEnabled.shouldShowForActivation(launchAtLoginEnabled: true))
 
         var firstFinderDoubleClick = LaunchContextResolver(arguments: ["Floatem"], environment: [:])
         firstFinderDoubleClick.recordInitialOpenEvent(launchedAsLoginItem: false)

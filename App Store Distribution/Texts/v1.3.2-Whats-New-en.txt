@@ -1,0 +1,3 @@
+• Fixed a first-launch stall during notification authorization. Finish setup and start using Floatem while macOS waits for your response.
+• Added guidance for responding to the macOS notification prompt or enabling Floatem notifications later in System Settings.
+• If saving setup or sending a test notification takes too long, Floatem restores the controls and shows how to retry.

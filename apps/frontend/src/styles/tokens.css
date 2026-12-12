@@ -67,6 +67,19 @@
   --space-expanded-2: 16px;
   --space-expanded-3: 20px;
 
+  --type-brand-title: 18px;
+  --type-navigation-label: 12px;
+  --type-note-title: 13px;
+  --type-todo-title: 13px;
+  --type-editor-body: 13px;
+  --type-editor-line-height: 1.45;
+  --type-metadata-label: 11px;
+  --type-toolbar-label: 11px;
+  --type-status-bar-label: 12px;
+  --type-weight-regular: 400;
+  --type-weight-medium: 500;
+  --type-weight-semibold: 600;
+
   --font-display-compact: 20px;
   --font-display-regular: 22px;
   --font-display-expanded: 24px;

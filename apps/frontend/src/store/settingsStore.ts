@@ -44,6 +44,8 @@ type SettingsState = AppSettings & {
   setSuppressBackgroundActivityPrompt: (suppress: boolean) => void;
   setBackgroundActivityActivationEpoch: (epoch: number) => void;
   setSuppressLanguageMismatchPrompt: (suppress: boolean) => void;
+  setHasCompletedFirstRunSetup: (completed: boolean) => void;
+  setHasSeenHotkeyHint: (seen: boolean) => void;
   setHasSeenHelpEntryHint: (hasSeen: boolean) => void;
   setEnableParticles: (enableParticles: boolean) => void;
   setEnableReminderSound: (enableReminderSound: boolean) => void;
@@ -77,6 +79,8 @@ export const useSettingsStore = create<SettingsState>()(
       set((state) => ({
         ...createDefaultSettings(),
         hasSeenHelpEntryHint: state.hasSeenHelpEntryHint,
+        hasCompletedFirstRunSetup: state.hasCompletedFirstRunSetup,
+        hasSeenHotkeyHint: state.hasSeenHotkeyHint,
         backgroundActivityStatus: null,
         hotkeyRegistrationState: null,
         isLoaded: true,
@@ -148,6 +152,8 @@ export const useSettingsStore = create<SettingsState>()(
     setSuppressLanguageMismatchPrompt: (suppressLanguageMismatchPrompt) => {
       set({ suppressLanguageMismatchPrompt });
     },
+    setHasCompletedFirstRunSetup: (hasCompletedFirstRunSetup) => set({ hasCompletedFirstRunSetup }),
+    setHasSeenHotkeyHint: (hasSeenHotkeyHint) => set({ hasSeenHotkeyHint }),
     setHasSeenHelpEntryHint: (hasSeenHelpEntryHint) => {
       set({ hasSeenHelpEntryHint });
     },
@@ -184,6 +190,8 @@ export function getPersistedSettingsSnapshot(): AppSettings {
     backgroundActivityActivationEpoch: state.backgroundActivityActivationEpoch,
     suppressLanguageMismatchPrompt: state.suppressLanguageMismatchPrompt,
     hasSeenHelpEntryHint: state.hasSeenHelpEntryHint,
+    hasCompletedFirstRunSetup: state.hasCompletedFirstRunSetup,
+    hasSeenHotkeyHint: state.hasSeenHotkeyHint,
     enableParticles: state.enableParticles,
     enableReminderSound: state.enableReminderSound,
   };

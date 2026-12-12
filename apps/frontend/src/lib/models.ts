@@ -82,6 +82,8 @@ export type AppSettings = {
   backgroundActivityActivationEpoch: number;
   suppressLanguageMismatchPrompt: boolean;
   hasSeenHelpEntryHint: boolean;
+  hasCompletedFirstRunSetup: boolean;
+  hasSeenHotkeyHint: boolean;
   enableParticles: boolean;
   enableReminderSound: boolean;
 };
@@ -190,6 +192,8 @@ export function createDefaultSettings(): AppSettings {
     backgroundActivityActivationEpoch: 0,
     suppressLanguageMismatchPrompt: false,
     hasSeenHelpEntryHint: false,
+    hasCompletedFirstRunSetup: false,
+    hasSeenHotkeyHint: false,
     enableParticles: true,
     enableReminderSound: true,
   };
@@ -321,6 +325,10 @@ export function normalizeAppSettings(settings: Partial<AppSettings> & LegacyThem
       typeof settings.hasSeenHelpEntryHint === "boolean"
         ? settings.hasSeenHelpEntryHint
         : defaultSettings.hasSeenHelpEntryHint,
+    hasCompletedFirstRunSetup: typeof settings.hasCompletedFirstRunSetup === "boolean"
+      ? settings.hasCompletedFirstRunSetup : settings.hasSeenHelpEntryHint === true,
+    hasSeenHotkeyHint: typeof settings.hasSeenHotkeyHint === "boolean"
+      ? settings.hasSeenHotkeyHint : settings.hasSeenHelpEntryHint === true,
     enableParticles: typeof settings.enableParticles === "boolean" ? settings.enableParticles : defaultSettings.enableParticles,
     enableReminderSound:
       typeof settings.enableReminderSound === "boolean"

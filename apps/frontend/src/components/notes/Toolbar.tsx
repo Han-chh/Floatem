@@ -278,6 +278,7 @@ export function Toolbar({
             aria-label={label}
             aria-disabled={disabled ? "true" : "false"}
             aria-pressed={format ? isActive : undefined}
+            data-active={isActive}
             data-tooltip={shortcut ? `${label} ${shortcut}` : label}
             data-tooltip-align={tooltipAlign}
             onPointerDown={
@@ -325,11 +326,11 @@ export function Toolbar({
                   }
                 : undefined
             }
-            className={`group relative inline-flex h-6 w-6 min-w-0 shrink items-center justify-center rounded-[8px] border border-[rgba(213,198,180,0.86)] shadow-[0_5px_10px_rgba(61,49,34,0.05)] transition-[background-color,border-color,color,box-shadow] ${
-              isActive && activeTone ? activeTone : tone
-            } ${
-              disabled ? "opacity-45 saturate-75" : ""
-            }`}
+            className={`group relative inline-flex h-6 w-6 min-w-0 shrink items-center justify-center rounded-[6px] transition-colors ${
+              attached
+                ? "card-control note-toolbar-button"
+                : `border border-[rgba(213,198,180,0.86)] shadow-[0_5px_10px_rgba(61,49,34,0.05)] ${isActive && activeTone ? activeTone : tone}`
+            } ${disabled ? "opacity-45 saturate-75" : ""}`}
             initial={instant ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={instant ? { duration: 0 } : { duration: 0.18, delay: 0.02 * index }}
@@ -339,7 +340,7 @@ export function Toolbar({
             <Icon size={11} />
             {action === "color" ? (
               <span
-                className="pointer-events-none absolute bottom-[3px] right-[3px] h-1.5 w-1.5 rounded-full border border-white/75"
+                className="pointer-events-none absolute bottom-[3px] right-[3px] h-1.5 w-1.5 rounded-full"
                 style={{ backgroundColor: activeColor ?? TEXT_COLOR_PRESETS[0] }}
               />
             ) : null}
@@ -376,10 +377,12 @@ export function Toolbar({
                 toggleCollapsed();
               }
         }
-        className={`note-toolbar-toggle relative inline-flex h-6 w-6 min-w-0 shrink items-center justify-center rounded-[8px] border shadow-[0_5px_10px_rgba(61,49,34,0.06)] transition-colors ${
-          isCollapsed
-            ? "border-[rgba(123,92,250,0.38)] bg-[rgba(123,92,250,0.13)] text-[#5D44D4]"
-            : "border-[rgba(213,198,180,0.86)] bg-white/72 text-[#665B50]"
+        className={`note-toolbar-toggle relative inline-flex h-6 w-6 min-w-0 shrink items-center justify-center rounded-[6px] transition-colors ${
+          attached
+            ? "card-control"
+            : isCollapsed
+              ? "border border-[rgba(123,92,250,0.38)] bg-[rgba(123,92,250,0.13)] text-[#5D44D4]"
+              : "border border-[rgba(213,198,180,0.86)] bg-white/72 text-[#665B50]"
         }`}
         whileHover={visualOnly ? undefined : { y: -1.5, scale: 1.03 }}
         whileTap={visualOnly ? undefined : { scale: 0.96 }}

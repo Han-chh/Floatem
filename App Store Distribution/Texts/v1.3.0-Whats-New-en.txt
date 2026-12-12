@@ -1,0 +1,4 @@
+• Redesigned Notes and Todos cards with simpler borders, clearer controls, and rounded editing fields.
+• Todos now have compact multiline entry, subtler completion feedback, and a separate light-gray Completed section.
+• Dragged cards stay in the same window as they become interactive, making the transition to floating smoother.
+• All six themes apply to the main panel, cards, editing controls, and calendar. Open floating cards update when the theme changes.

@@ -11,6 +11,17 @@ describe("settingsStore", () => {
     expect(useSettingsStore.getState().language).toBe("zh-CN");
   });
 
+  it("migrates existing users without repeating onboarding and preserves unfinished shortcut acknowledgement", () => {
+    useSettingsStore.getState().hydrateSettings({ hasSeenHelpEntryHint: true });
+    expect(useSettingsStore.getState().hasCompletedFirstRunSetup).toBe(true);
+    expect(useSettingsStore.getState().hasSeenHotkeyHint).toBe(true);
+
+    useSettingsStore.getState().hydrateSettings({ hasSeenHelpEntryHint: true, hasCompletedFirstRunSetup: true, hasSeenHotkeyHint: false });
+    useSettingsStore.getState().restoreDefaults();
+    expect(useSettingsStore.getState().hasCompletedFirstRunSetup).toBe(true);
+    expect(useSettingsStore.getState().hasSeenHotkeyHint).toBe(false);
+  });
+
   it("hydrates persisted settings", () => {
     useSettingsStore.getState().hydrateSettings({
       activeTab: "todos",

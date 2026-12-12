@@ -70,12 +70,6 @@ const SETTINGS_MENU_DURATIONS: Record<AnimationSpeed, number> = {
   slow: 0.36,
 };
 
-const SETTINGS_MENU_SLIDE_DURATIONS: Record<AnimationSpeed, number> = {
-  rapid: slideDuration(0.16, "rapid"),
-  mediate: slideDuration(0.16, "mediate"),
-  slow: slideDuration(0.16, "slow"),
-};
-
 function slideDuration(baseDuration: number, animationSpeed: AnimationSpeed) {
   return Number((baseDuration * SLIDE_SPEED_FACTOR[animationSpeed]).toFixed(3));
 }
@@ -114,7 +108,7 @@ export function getTabMotionConfig(transitionStyle: TransitionStyle, animationSp
       transition: { duration: PAGE_TAB_DURATIONS[animationSpeed], ease: PAGE_EASE },
       variants: {
         initial: (direction) => ({
-          filter: "brightness(0.82) saturate(0.88)",
+
           opacity: 0.46,
           rotateY: direction === 1 ? 108 : -108,
           scale: 0.9,
@@ -123,16 +117,15 @@ export function getTabMotionConfig(transitionStyle: TransitionStyle, animationSp
           zIndex: 0,
         }),
         animate: {
-          filter: "brightness(1) saturate(1)",
+
           opacity: 1,
           rotateY: 0,
           scale: 1,
-          transformOrigin: "center center",
           x: 0,
           zIndex: 1,
         },
         exit: (direction) => ({
-          filter: "brightness(0.74) saturate(0.84)",
+
           opacity: 0.22,
           rotateY: direction === 1 ? -116 : 116,
           scale: 0.92,
@@ -152,7 +145,7 @@ export function getTabMotionConfig(transitionStyle: TransitionStyle, animationSp
       transition: { duration: LIFT_TAB_DURATIONS[animationSpeed], ease: SHARED_EASE },
       variants: {
         initial: (direction) => ({
-          filter: "blur(10px) saturate(0.9)",
+
           opacity: 0,
           rotateX: direction === 1 ? 14 : -14,
           rotateZ: direction === 1 ? 3.5 : -3.5,
@@ -163,18 +156,17 @@ export function getTabMotionConfig(transitionStyle: TransitionStyle, animationSp
           zIndex: 0,
         }),
         animate: {
-          filter: "blur(0px) saturate(1)",
+
           opacity: 1,
           rotateX: 0,
           rotateZ: 0,
           scale: 1,
-          transformOrigin: "center center",
           x: 0,
           y: 0,
           zIndex: 1,
         },
         exit: (direction) => ({
-          filter: "blur(8px) saturate(0.92)",
+
           opacity: 0,
           rotateX: direction === 1 ? -10 : 10,
           rotateZ: direction === 1 ? -2.5 : 2.5,
@@ -208,7 +200,7 @@ export function getSurfaceMotionConfig(transitionStyle: TransitionStyle, animati
       transition: { duration: SURFACE_PAGE_DURATIONS[animationSpeed], ease: PAGE_EASE },
       variants: {
         initial: (direction) => ({
-          filter: "brightness(0.84) saturate(0.9)",
+
           opacity: 0.55,
           rotateY: direction === 1 ? 78 : -78,
           scale: 0.94,
@@ -217,16 +209,15 @@ export function getSurfaceMotionConfig(transitionStyle: TransitionStyle, animati
           zIndex: 0,
         }),
         animate: {
-          filter: "brightness(1) saturate(1)",
+
           opacity: 1,
           rotateY: 0,
           scale: 1,
-          transformOrigin: "center center",
           x: "0%",
           zIndex: 1,
         },
         exit: (direction) => ({
-          filter: "brightness(0.74) saturate(0.84)",
+
           opacity: 0.2,
           rotateY: direction === 1 ? -86 : 86,
           scale: 0.94,
@@ -246,7 +237,7 @@ export function getSurfaceMotionConfig(transitionStyle: TransitionStyle, animati
       transition: { duration: SURFACE_LIFT_DURATIONS[animationSpeed], ease: SHARED_EASE },
       variants: {
         initial: (direction) => ({
-          filter: "blur(14px) saturate(0.92)",
+
           opacity: 0,
           rotateX: direction === 1 ? 12 : -12,
           rotateZ: direction === 1 ? 2.5 : -2.5,
@@ -257,18 +248,17 @@ export function getSurfaceMotionConfig(transitionStyle: TransitionStyle, animati
           zIndex: 0,
         }),
         animate: {
-          filter: "blur(0px) saturate(1)",
+
           opacity: 1,
           rotateX: 0,
           rotateZ: 0,
           scale: 1,
-          transformOrigin: "center center",
           x: "0%",
           y: 0,
           zIndex: 1,
         },
         exit: (direction) => ({
-          filter: "blur(10px) saturate(0.92)",
+
           opacity: 0,
           rotateX: direction === 1 ? -9 : 9,
           rotateZ: direction === 1 ? -2 : 2,
@@ -309,110 +299,38 @@ export function getSurfaceMotionConfig(transitionStyle: TransitionStyle, animati
 }
 
 export function getSettingsMenuMotionConfig(transitionStyle: TransitionStyle, animationSpeed: AnimationSpeed): SwitchMotionConfig {
+  const shared = {
+    presenceMode: "sync" as const,
+    sceneStyle: getSceneStyle(transitionStyle),
+    contentStyle: { backfaceVisibility: "hidden", willChange: "transform, opacity" } as CSSProperties,
+    transition: { duration: SETTINGS_MENU_DURATIONS[animationSpeed], ease: [0.22, 0.65, 0.3, 1] as const },
+  };
   if (transitionStyle === "page") {
     return {
-      presenceMode: "sync",
-      sceneStyle: getSceneStyle(transitionStyle),
-      contentStyle: getLayerStyle(transitionStyle, { containPaint: false }),
-      transition: { duration: SETTINGS_MENU_DURATIONS[animationSpeed], ease: PAGE_EASE },
+      ...shared,
       variants: {
-        initial: (direction) => ({
-          filter: "brightness(0.9) saturate(0.94)",
-          opacity: 0.6,
-          rotateY: direction === 1 ? 46 : -46,
-          scale: 0.965,
-          transformOrigin: direction === 1 ? "right center" : "left center",
-          x: direction === 1 ? "24%" : "-24%",
-          zIndex: 0,
-        }),
-        animate: {
-          filter: "brightness(1) saturate(1)",
-          opacity: 1,
-          rotateY: 0,
-          scale: 1,
-          transformOrigin: "center center",
-          x: "0%",
-          zIndex: 1,
-        },
-        exit: (direction) => ({
-          filter: "brightness(0.84) saturate(0.9)",
-          opacity: 0,
-          rotateY: direction === 1 ? -52 : 52,
-          scale: 0.97,
-          transformOrigin: direction === 1 ? "left center" : "right center",
-          x: direction === 1 ? "-26%" : "26%",
-          zIndex: 2,
-        }),
+        initial: (direction) => ({ opacity: 0, rotateY: direction * 24, x: `${direction * 12}%`, scale: 0.98 }),
+        animate: { opacity: 1, rotateY: 0, x: "0%", scale: 1 },
+        exit: (direction) => ({ opacity: 0, rotateY: direction * -24, x: `${direction * -12}%`, scale: 0.98 }),
       },
     };
   }
-
   if (transitionStyle === "lift") {
     return {
-      presenceMode: "sync",
-      sceneStyle: getSceneStyle(transitionStyle),
-      contentStyle: getLayerStyle(transitionStyle, { containPaint: false }),
-      transition: { duration: SETTINGS_MENU_DURATIONS[animationSpeed], ease: SHARED_EASE },
+      ...shared,
       variants: {
-        initial: (direction) => ({
-          filter: "blur(8px) saturate(0.94)",
-          opacity: 0,
-          rotateX: direction === 1 ? 9 : -9,
-          rotateZ: direction === 1 ? 1.8 : -1.8,
-          scale: 0.97,
-          transformOrigin: "center bottom",
-          x: direction === 1 ? "4%" : "-4%",
-          y: 24,
-          zIndex: 0,
-        }),
-        animate: {
-          filter: "blur(0px) saturate(1)",
-          opacity: 1,
-          rotateX: 0,
-          rotateZ: 0,
-          scale: 1,
-          transformOrigin: "center center",
-          x: "0%",
-          y: 0,
-          zIndex: 1,
-        },
-        exit: (direction) => ({
-          filter: "blur(7px) saturate(0.94)",
-          opacity: 0,
-          rotateX: direction === 1 ? -7 : 7,
-          rotateZ: direction === 1 ? -1.4 : 1.4,
-          scale: 1.012,
-          transformOrigin: "center top",
-          x: direction === 1 ? "-4%" : "4%",
-          y: -18,
-          zIndex: 2,
-        }),
+        initial: (direction) => ({ opacity: 0, y: direction * 18, rotateX: direction * 6, scale: 0.975 }),
+        animate: { opacity: 1, y: 0, rotateX: 0, scale: 1 },
+        exit: (direction) => ({ opacity: 0, y: direction * -12, rotateX: direction * -4, scale: 0.985 }),
       },
     };
   }
-
   return {
-    presenceMode: "sync",
-    transition: { duration: SETTINGS_MENU_SLIDE_DURATIONS[animationSpeed], ease: SLIDE_EASE },
+    ...shared,
     variants: {
-      initial: (direction) => ({
-        opacity: 0,
-        scale: 0.996,
-        x: direction > 0 ? "18%" : "-18%",
-        zIndex: 0,
-      }),
-      animate: {
-        opacity: 1,
-        scale: 1,
-        x: "0%",
-        zIndex: 1,
-      },
-      exit: (direction) => ({
-        opacity: 0,
-        scale: 0.998,
-        x: direction > 0 ? "-14%" : "14%",
-        zIndex: 0,
-      }),
+      initial: (direction) => ({ opacity: 0, x: `${direction * 18}%` }),
+      animate: { opacity: 1, x: "0%" },
+      exit: (direction) => ({ opacity: 0, x: `${direction * -14}%` }),
     },
   };
 }

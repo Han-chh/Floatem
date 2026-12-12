@@ -44,7 +44,10 @@ describe("TodoList", () => {
 
     await user.type(input, "Ship docs");
     expect(screen.queryByText("Enter to add. Shift+Enter for new line")).not.toBeInTheDocument();
-    expect(input).toHaveAttribute("placeholder", "Enter to add a todo\nClick a todo to edit it");
+    expect(input).toHaveAttribute("placeholder", "Enter to add a todo");
+    expect(input).toHaveClass("todo-input-field");
+    const emptyMessage = screen.getByText("No tasks yet. Add a compact todo below.");
+    expect(emptyMessage.nextElementSibling).toHaveTextContent("Click a todo to edit it.");
     expect(screen.getByRole("button", { name: "Add task" })).toHaveAttribute(
       "data-tooltip",
       "Enter to add · Shift+Enter for new line",
@@ -60,10 +63,15 @@ describe("TodoList", () => {
       screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "Ship docs\nv2"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("todo-item")).toHaveClass("content-card-classic");
+    expect(screen.queryByText("Click a todo to edit it.")).not.toBeInTheDocument();
     expect(screen.getByText("1 undone")).toBeInTheDocument();
     expect(screen.getByTestId("todo-order")).toHaveTextContent("1");
 
-    await user.click(screen.getByRole("button", { name: "Complete task" }));
+    const completionButton = screen.getByRole("button", { name: "Complete task" });
+    expect(completionButton).toHaveClass("h-6.5", "w-6.5");
+    expect(completionButton.querySelector(".todo-check-face")).toBeInTheDocument();
+    await user.click(completionButton);
+    expect(screen.getByText("All done")).toHaveClass("todo-date-status-chip");
     expect(
       screen
         .getAllByRole("button", { name: "Restore task" })
@@ -154,6 +162,10 @@ describe("TodoList", () => {
     await user.keyboard("{Enter}");
     await user.click(screen.getAllByRole("button", { name: "Complete task" })[1]!);
 
+    const completedHeading = screen.getByRole("heading", { name: "Completed" });
+    expect(within(completedHeading.parentElement!).getByRole("button", { name: "Restore task" })).toBeInTheDocument();
+    expect(within(completedHeading.parentElement!).queryByText("Alpha")).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Select todos" }));
 
     expect(screen.getByRole("checkbox", { name: "Select Alpha" })).toBeInTheDocument();
@@ -200,9 +212,12 @@ describe("TodoList", () => {
     await user.click(within(screen.getByRole("dialog", { name: "Manage todo groups" })).getByRole("button", { name: "Work" }));
     expect(alphaCard).toHaveAttribute("data-card-grouped", "true");
     expect(alphaCard!.style.getPropertyValue("--card-group-accent")).not.toBe("");
-    const todoTexture = alphaCard!.querySelector<HTMLElement>(".todo-group-card-texture");
-    expect(todoTexture).toBeInTheDocument();
-    expect(todoTexture?.style.backgroundImage).not.toContain("linear-gradient");
+    expect(alphaCard!.querySelector(".todo-group-card-rail")).toBeInTheDocument();
+    expect(alphaCard!.querySelector(".todo-group-card-texture")).not.toBeInTheDocument();
+    const groupButton = within(alphaCard!).getByRole("button", { name: "Change todo group" });
+    expect(groupButton).toHaveAccessibleDescription("Work");
+    expect(within(alphaCard!).getByText("Work")).toBeInTheDocument();
+    expect(groupButton).not.toHaveAttribute("data-tooltip");
 
     await user.click(screen.getByRole("button", { name: "Filter todo groups" }));
     const filterDialog = screen.getByRole("dialog", { name: "Filter todo groups" });
@@ -268,7 +283,7 @@ describe("TodoList", () => {
       setAlwaysOnTop: vi.fn(async () => {}),
       showDragPreview: vi.fn(async () => {}),
       hideDragPreview: vi.fn(async () => {}),
-      showFloatingCard: vi.fn(async () => {}),
+      showFloatingCard: vi.fn(async () => true),
       closeFloatingCard: vi.fn(async () => {}),
       resizeFloatingCard: vi.fn(async () => {}),
       getFloatingCardScreenPlacement: vi.fn(async () => null),

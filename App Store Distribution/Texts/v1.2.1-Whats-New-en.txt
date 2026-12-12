@@ -1,0 +1,2 @@
+- Refined typography in Notes and Todos with more compact body text and a clearer hierarchy for titles, groups, and timestamps.
+- Matched placeholder typography to editable text and improved spacing for mixed Chinese and English content.

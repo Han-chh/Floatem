@@ -129,19 +129,14 @@ export function LanguageMismatchDialog({ onOpenChange }: LanguageMismatchDialogP
             aria-modal="true"
             aria-labelledby="language-mismatch-title"
             aria-describedby="language-mismatch-body"
-            className="paper-panel relative w-full max-w-[400px] overflow-hidden rounded-[26px] p-4 shadow-[0_28px_56px_rgba(30,25,21,0.22)]"
-            initial={{ opacity: 0, scale: 0.95, y: 14 }}
+            className="floatem-dialog paper-panel relative w-full max-w-[400px] overflow-hidden rounded-[26px] p-4 shadow-[0_28px_56px_rgba(30,25,21,0.22)]"
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.985, y: 8 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[26px]">
-              <div className="absolute inset-x-10 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.95),transparent)]" />
-              <div className="absolute -right-12 -top-10 h-36 w-36 rounded-full bg-[rgba(255,122,89,0.12)] blur-3xl" />
-            </div>
-
             <div className="relative flex items-start gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[rgba(255,122,89,0.12)] text-[var(--brown-strong)]">
+              <span className="dialog-symbol">
                 {isSwitchingToEnglish ? <EnglishLanguageIcon size={18} /> : <ChineseLanguageIcon size={18} />}
               </span>
               <div className="min-w-0">

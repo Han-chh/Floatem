@@ -428,7 +428,7 @@ export function ColorPickerPopover({
         ref={paletteRef}
         data-no-window-drag="true"
         data-testid={dataTestId}
-        className={`${zIndexClassName} rounded-[16px] border border-[rgba(213,198,180,0.94)] bg-[rgba(255,251,246,0.98)] p-2 shadow-[0_18px_32px_rgba(61,49,34,0.16)] backdrop-blur-sm`}
+        className={`floatem-popover ${zIndexClassName} rounded-[16px] border border-[rgba(213,198,180,0.94)] bg-[rgba(255,251,246,0.98)] p-2 shadow-[0_18px_32px_rgba(61,49,34,0.16)] backdrop-blur-sm`}
         style={
           colorPaletteStyle
             ? { ...colorPaletteStyle, width: colorPaletteMetrics.width }
@@ -525,7 +525,7 @@ export function ColorPickerPopover({
               aria-label={t.notes.showColors}
               data-guide={dataGuideId ? `${dataGuideId}-advanced-open` : undefined}
               data-tooltip={t.notes.showColors}
-              className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[11px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(145deg,rgba(255,255,255,0.98),rgba(248,240,229,0.96))] px-3 text-[11px] font-semibold text-[rgba(42,32,23,0.88)] shadow-[0_8px_16px_rgba(61,49,34,0.08)]"
+              className="paper-button inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[11px] border border-[rgba(213,198,180,0.92)] bg-[linear-gradient(145deg,rgba(255,255,255,0.98),rgba(248,240,229,0.96))] px-3 type-toolbar-label text-[rgba(42,32,23,0.88)] shadow-[0_8px_16px_rgba(61,49,34,0.08)]"
               onPointerDown={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -547,7 +547,7 @@ export function ColorPickerPopover({
                 style={{ backgroundColor: advancedHexColor }}
               />
               <label className="grid min-w-0 flex-1 gap-1">
-                <span className="text-[10px] font-bold uppercase leading-none tracking-[0.12em] text-[var(--muted)]">
+                <span className="type-toolbar-label uppercase leading-none tracking-[0.12em] text-[var(--muted)]">
                   HEX
                 </span>
                 <input
@@ -664,7 +664,7 @@ export function ColorPickerPopover({
                   })
                 }
               />
-              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-bold uppercase leading-none tracking-[0.1em] text-[var(--muted)]">
+              <div className="grid grid-cols-3 gap-1.5 type-toolbar-label uppercase leading-none tracking-[0.1em] text-[var(--muted)]">
                 <span>H {advancedHsvColor.hue}</span>
                 <span>S {advancedHsvColor.saturation}</span>
                 <span>V {advancedHsvColor.value}</span>
@@ -675,7 +675,7 @@ export function ColorPickerPopover({
               <button
                 type="button"
                 aria-label={t.notes.returnToColors}
-                className="inline-flex h-8 flex-1 items-center justify-center rounded-[10px] border border-[rgba(213,198,180,0.92)] bg-[rgba(255,255,255,0.7)] px-3 text-[11px] font-semibold text-[var(--muted)]"
+                className="paper-button inline-flex h-8 flex-1 items-center justify-center rounded-[10px] border border-[rgba(213,198,180,0.92)] bg-[rgba(255,255,255,0.7)] px-3 type-toolbar-label text-[var(--muted)]"
                 onPointerDown={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
@@ -688,7 +688,7 @@ export function ColorPickerPopover({
                 type="button"
                 aria-label={t.common.save}
                 data-guide={dataGuideId ? `${dataGuideId}-advanced-save` : undefined}
-                className="inline-flex h-8 flex-1 items-center justify-center rounded-[10px] border border-[rgba(30,25,21,0.88)] bg-[rgba(30,25,21,0.96)] px-3 text-[11px] font-semibold text-white shadow-[0_10px_18px_rgba(30,25,21,0.16)]"
+                className="paper-button paper-button-primary inline-flex h-8 flex-1 items-center justify-center rounded-[10px] border border-[rgba(30,25,21,0.88)] bg-[rgba(30,25,21,0.96)] px-3 type-toolbar-label text-white shadow-[0_10px_18px_rgba(30,25,21,0.16)]"
                 onPointerDown={(event) => {
                   event.preventDefault();
                   event.stopPropagation();

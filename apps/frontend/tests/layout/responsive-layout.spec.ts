@@ -296,10 +296,38 @@ for (const viewport of VIEWPORTS) {
     test("todos layout keeps text, reminder control, and actions visible", async ({ page }) => {
       await bootPreview(page);
 
+      await page.getByRole("tab", { name: "Notes" }).click();
+      const notesHint = page.getByText("Drag to sort cards", { exact: true });
+      const notesFooter = await notesHint.locator("..").boundingBox();
+      const notesFontSize = await notesHint.evaluate((element) => getComputedStyle(element).fontSize);
+      expect(notesFooter).not.toBeNull();
+
       await page.getByRole("tab", { name: "Todos" }).click();
       const draft = page.getByLabel("Quick add");
+      await expect(draft).toHaveCSS("font-size", notesFontSize);
+      await expect(draft).toHaveAttribute("rows", "1");
+      const todoFooter = await page.locator('[data-guide="todo-quick-add"]').boundingBox();
+      expect(todoFooter).not.toBeNull();
+      // Framer Motion still animates page turns when CSS transitions are off.
+      // Measure the settled footer rather than the perspective mid-transition.
+      await expect.poll(async () => (await page.locator('[data-guide="todo-quick-add"]').boundingBox())?.width).toBeCloseTo(notesFooter!.width, 0);
+      // Note instructions can wrap at narrow widths; quick-add stays one row.
+      await expect.poll(async () => (await page.locator('[data-guide="todo-quick-add"]').boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      const emptyHeight = await draft.evaluate((element) => element.clientHeight);
+
+      await draft.fill("First line");
+      await draft.press("Shift+Enter");
+      await page.keyboard.insertText("Second line");
+      await expect(draft).toHaveValue("First line\nSecond line");
+      await expect.poll(() => draft.evaluate((element) => element.clientHeight)).toBeGreaterThan(emptyHeight);
+      await expect.poll(() => draft.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+
       await draft.fill(LONG_TODO);
+      await expect.poll(() => draft.evaluate((element) => element.clientHeight)).toBeGreaterThan(emptyHeight);
+      await expectNoSelfOverflow(draft);
       await draft.press("Enter");
+      await expect(draft).toHaveValue("");
+      await expect.poll(() => draft.evaluate((element) => element.clientHeight)).toBe(emptyHeight);
 
       const todoCard = page.getByTestId("todo-item").first();
       await expect(todoCard).toBeVisible();

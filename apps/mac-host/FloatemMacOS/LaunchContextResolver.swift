@@ -59,14 +59,9 @@ struct LaunchContextResolver {
             consumedInitialActivation = true
             return true
         case .automatic:
-            guard isApplicationActive else {
-                // SMAppService.mainApp launches the same executable without a
-                // login-item argument. Both login launches and a first Finder or
-                // Spotlight launch can still be inactive at did-finish time.
-                // Leave the activation unconsumed: a user launch will immediately
-                // become active, while an actual background login launch will not.
-                return false
-            }
+            // Accessory apps may never become active until a window is shown.
+            // A login preference is not evidence that this launch was automatic;
+            // only an explicit login event/argument suppresses presentation.
             consumedInitialActivation = true
             return true
         }

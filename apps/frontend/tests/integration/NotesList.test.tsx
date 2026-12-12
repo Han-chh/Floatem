@@ -57,7 +57,7 @@ describe("NotesList", () => {
       setAlwaysOnTop: vi.fn(async () => {}),
       showDragPreview: vi.fn(async () => {}),
       hideDragPreview: vi.fn(async () => {}),
-      showFloatingCard: vi.fn(async () => {}),
+      showFloatingCard: vi.fn(async () => true),
       closeFloatingCard: vi.fn(async () => {}),
       resizeFloatingCard: vi.fn(async () => {}),
       getFloatingCardScreenPlacement: vi.fn(async () => null),
@@ -165,6 +165,7 @@ describe("NotesList", () => {
     const actionRow = within(note).getByRole("button", { name: "Collapse note" }).closest(".note-card-actions");
 
     expect(within(note).getAllByRole("button", { name: "Change note group" })).toHaveLength(1);
+    expect(groupButton).not.toHaveAttribute("data-tooltip");
     expect(metadataRow?.querySelector(".note-secondary-chip")).toBeInTheDocument();
     expect(actionRow).not.toContainElement(groupButton);
     expect(within(note).getByText("No group")).toBeInTheDocument();
@@ -183,10 +184,10 @@ describe("NotesList", () => {
     expect(note).toHaveAttribute("data-note-grouped", "true");
     expect(note).toHaveAttribute("data-card-grouped", "true");
     expect(note.style.getPropertyValue("--card-group-accent")).not.toBe("");
-    const noteTexture = note.querySelector<HTMLElement>(".note-group-card-texture");
-    expect(noteTexture).toBeInTheDocument();
-    expect(noteTexture?.style.backgroundImage).not.toContain("linear-gradient");
-    expect(note.querySelector(".note-group-card-rail")).toBeInTheDocument();
+    const groupRail = note.querySelector<HTMLElement>(".note-group-card-rail");
+    expect(groupRail).toBeInTheDocument();
+    expect(groupRail?.style.backgroundColor).toBeTruthy();
+    expect(note.querySelector(".note-group-card-texture")).not.toBeInTheDocument();
 
     await user.click(within(note).getByRole("button", { name: "Change note group" }));
     await user.click(screen.getByRole("button", { name: "Edit Work group" }));
@@ -249,7 +250,10 @@ describe("NotesList", () => {
     const editor = container.querySelector(".note-editor-input");
 
     expect(editor).toBeInTheDocument();
-    expect(editor).toHaveClass("surface-field", "px-3", "py-3", "text-[14px]", "leading-[1.6]");
+    expect(editor).toHaveClass("note-card-input", "type-editor-body");
+    expect(editor).not.toHaveClass("surface-field");
+    expect(container.querySelector(".note-card-title-block > div")).toHaveClass("note-title-field");
+    expect(container.querySelector(".note-card-title-block > div")).not.toHaveClass("surface-field");
     expect(container.querySelector(".note-editor-input + span")).not.toBeInTheDocument();
   });
 

@@ -1,0 +1,15 @@
+{
+  "version": "1.2.1",
+  "buildNumber": 72,
+  "date": "2026.12.09",
+  "notes": [
+    {
+      "zh": "调整笔记和待办的字号层级，正文更紧凑，标题、分组和时间更易区分。",
+      "en": "Refined typography in Notes and Todos with more compact body text and a clearer hierarchy for titles, groups, and timestamps."
+    },
+    {
+      "zh": "统一输入文字与占位提示的字号和行距，改善中英文混排的可读性。",
+      "en": "Matched placeholder typography to editable text and improved spacing for mixed Chinese and English content."
+    }
+  ]
+}

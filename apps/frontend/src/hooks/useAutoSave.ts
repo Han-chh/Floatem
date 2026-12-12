@@ -86,6 +86,8 @@ export function useAutoSave() {
         backgroundActivityActivationEpoch: state.backgroundActivityActivationEpoch,
         suppressLanguageMismatchPrompt: state.suppressLanguageMismatchPrompt,
         hasSeenHelpEntryHint: state.hasSeenHelpEntryHint,
+        hasCompletedFirstRunSetup: state.hasCompletedFirstRunSetup,
+        hasSeenHotkeyHint: state.hasSeenHotkeyHint,
         enableParticles: state.enableParticles,
         enableReminderSound: state.enableReminderSound,
         isLoaded: state.isLoaded,
@@ -122,6 +124,8 @@ export function useAutoSave() {
             backgroundActivityActivationEpoch: nextState.backgroundActivityActivationEpoch,
             suppressLanguageMismatchPrompt: nextState.suppressLanguageMismatchPrompt,
             hasSeenHelpEntryHint: nextState.hasSeenHelpEntryHint,
+            hasCompletedFirstRunSetup: nextState.hasCompletedFirstRunSetup,
+            hasSeenHotkeyHint: nextState.hasSeenHotkeyHint,
             enableParticles: nextState.enableParticles,
             enableReminderSound: nextState.enableReminderSound,
           });
@@ -173,6 +177,8 @@ export function useAutoSave() {
             backgroundActivityActivationEpoch: settingsState.backgroundActivityActivationEpoch,
             suppressLanguageMismatchPrompt: settingsState.suppressLanguageMismatchPrompt,
             hasSeenHelpEntryHint: settingsState.hasSeenHelpEntryHint,
+            hasCompletedFirstRunSetup: settingsState.hasCompletedFirstRunSetup,
+            hasSeenHotkeyHint: settingsState.hasSeenHotkeyHint,
             enableParticles: settingsState.enableParticles,
             enableReminderSound: settingsState.enableReminderSound,
           });

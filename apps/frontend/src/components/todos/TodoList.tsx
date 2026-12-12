@@ -27,8 +27,10 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { hideDragPreview, showDragPreview, showFloatingCard } from "../../hooks/usePlatform";
+import { hideDragPreview, showDragPreview } from "../../hooks/usePlatform";
 import { useDragPointerTracking } from "../../hooks/useDragPointerTracking";
+import { useFloatingCardDrop } from "../../hooks/useFloatingCardDrop";
+import { useLocalDragPreviewVisibility } from "../../hooks/useLocalDragPreviewVisibility";
 import { buildTodoDragPreviewPayload } from "../../lib/dragPreview";
 import { isPrimaryShortcut } from "../../lib/isPrimaryShortcut";
 import { useI18n } from "../../lib/i18n";
@@ -305,8 +307,8 @@ function TodoCalendarView({
                   calendarWeekCount >= 6 ? "min-h-[46px] py-1" : "min-h-[56px] py-1.5"
                 } ${
                   isSelected
-                    ? "border-[rgba(30,25,21,0.68)] bg-[rgba(30,25,21,0.9)] text-white shadow-[0_12px_22px_rgba(30,25,21,0.16)]"
-                    : "border-[rgba(213,198,180,0.74)] bg-[rgba(255,255,255,0.58)] text-[var(--dark-text)]"
+                    ? "border-[var(--theme-action-strong)] bg-[var(--theme-action-strong)] text-[var(--theme-action-on-strong)] shadow-[var(--shadow-button)]"
+                    : "border-[var(--theme-border)] bg-[var(--theme-field-start)] text-[var(--dark-text)]"
                 } ${isCurrentMonth ? "" : "opacity-50"}`}
                 whileHover={{ y: -1.5, scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
@@ -318,7 +320,7 @@ function TodoCalendarView({
                     <span
                       aria-hidden="true"
                       className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-extrabold leading-none ${
-                        isSelected ? "bg-[rgba(255,255,255,0.18)] text-white" : "bg-[rgba(239,248,249,0.96)] text-[var(--status-upcoming)]"
+                        isSelected ? "bg-[rgba(255,255,255,0.18)] text-white" : "bg-[var(--theme-action-soft)] text-[var(--theme-action-text)]"
                       }`}
                     >
                       {relativeMarker}
@@ -342,7 +344,7 @@ function TodoCalendarView({
             data-guide-date={quickDate.id}
             data-no-window-drag="true"
             data-tooltip={quickDate.label}
-            className="inline-flex items-center justify-center rounded-[12px] border border-[rgba(47,107,255,0.45)] bg-[rgba(239,248,249,0.72)] px-2.5 py-2 text-[11px] font-semibold text-[var(--status-upcoming)] shadow-[0_8px_16px_rgba(47,107,255,0.08)] transition-colors hover:border-[rgba(47,107,255,0.68)] hover:bg-[rgba(239,248,249,0.94)]"
+            className="inline-flex items-center justify-center rounded-[12px] border border-[var(--theme-border)] bg-[var(--theme-field-start)] px-2.5 py-2 text-[11px] font-semibold text-[var(--theme-action-text)] transition-colors hover:border-[var(--theme-action-border)] hover:bg-[var(--theme-action-soft)]"
             whileHover={{ y: -1.5, scale: 1.01 }}
             whileTap={{ scale: 0.985 }}
             onClick={() => onSelectDateKey(quickDate.dateKey)}
@@ -360,6 +362,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
   const todos = useTodosStore((state) => state.todos);
   const groups = useTodosStore((state) => state.groups);
   const floatingTodoIds = useTodosStore((state) => state.floatingTodoIds);
+  const { isFloatingDrop, pendingCardIds, floatCard, resetDropAnimation } = useFloatingCardDrop(floatingTodoIds);
   const selectedDateKey = useTodosStore((state) => state.selectedDateKey);
   const addTodo = useTodosStore((state) => state.addTodo);
   const selectDate = useTodosStore((state) => state.selectDate);
@@ -380,6 +383,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
   const [editDateDraft, setEditDateDraft] = useState(selectedDateKey);
   const [removingIds, setRemovingIds] = useState<string[]>([]);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
+  const isLocalDragPreviewVisible = useLocalDragPreviewVisibility("todo", activeDragId);
   const [activeDragOverId, setActiveDragOverId] = useState<string | null>(null);
   const [activeDragWidth, setActiveDragWidth] = useState<number | null>(null);
   const [dockInsertionIndex, setDockInsertionIndex] = useState<number | null>(null);
@@ -399,11 +403,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
   const draftRef = useRef<HTMLTextAreaElement | null>(null);
   const editInputRef = useRef<HTMLInputElement | null>(null);
   const previousTimeZoneRef = useRef(timeZone);
-  const allDoneSnapshotRef = useRef({ dateKey: selectedDateKey, open: 0, done: 0 });
-  const shouldCelebrateAllDoneRef = useRef(false);
-  const allDoneCelebrationTimerRef = useRef<number | null>(null);
   const { bursts, fieldRef, spawnBurst } = useParticleField();
-  const [isAllDoneCelebrating, setIsAllDoneCelebrating] = useState(false);
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
@@ -502,65 +502,6 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
 
     return () => {
       window.clearInterval(timer);
-    };
-  }, []);
-
-  useEffect(() => {
-    const previousSnapshot = allDoneSnapshotRef.current;
-    const becameAllDone =
-      shouldCelebrateAllDoneRef.current &&
-      previousSnapshot.dateKey === selectedDateKey &&
-      previousSnapshot.open > 0 &&
-      openTodos.length === 0 &&
-      doneTodos.length > 0;
-
-    allDoneSnapshotRef.current = {
-      dateKey: selectedDateKey,
-      open: openTodos.length,
-      done: doneTodos.length,
-    };
-    shouldCelebrateAllDoneRef.current = false;
-
-    if (!becameAllDone) {
-      return;
-    }
-
-    const fieldBounds = fieldRef.current?.getBoundingClientRect();
-    const hasVisibleField = Boolean(fieldBounds && fieldBounds.width > 0 && fieldBounds.height > 0);
-
-    if (!hasVisibleField) {
-      return;
-    }
-
-    setIsAllDoneCelebrating(true);
-
-    if (allDoneCelebrationTimerRef.current !== null) {
-      window.clearTimeout(allDoneCelebrationTimerRef.current);
-    }
-
-    if (enableParticles && fieldBounds) {
-      spawnBurst(
-        {
-          x: fieldBounds.left + fieldBounds.width * 0.08,
-          y: fieldBounds.top + Math.min(42, Math.max(18, fieldBounds.height * 0.08)),
-          width: fieldBounds.width * 0.84,
-          height: Math.min(130, Math.max(72, fieldBounds.height * 0.22)),
-        },
-        "confetti",
-      );
-    }
-
-    allDoneCelebrationTimerRef.current = window.setTimeout(() => {
-      setIsAllDoneCelebrating(false);
-      allDoneCelebrationTimerRef.current = null;
-    }, 1520);
-  }, [doneTodos.length, enableParticles, openTodos.length, selectedDateKey, spawnBurst]);
-
-  useEffect(() => {
-    return () => {
-      if (allDoneCelebrationTimerRef.current !== null) {
-        window.clearTimeout(allDoneCelebrationTimerRef.current);
-      }
     };
   }, []);
 
@@ -763,17 +704,6 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
     }
   };
 
-  const handleToggleTodo = (id: string, target: DOMRect, nextDone: boolean) => {
-    if (nextDone && openTodos.length === 1 && openTodos.some((todo) => todo.id === id)) {
-      shouldCelebrateAllDoneRef.current = true;
-    }
-
-    toggleTodo(id);
-    if (enableParticles && nextDone) {
-      spawnBurst(target, "green");
-    }
-  };
-
   const enterSelectionMode = () => {
     closeEditDialog();
     setIsCalendarOpen(false);
@@ -847,10 +777,6 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
 
     const ids = selectedVisibleTodoIds;
     if (pendingBulkConfirmation.action === "complete") {
-      if (openTodos.length > 0 && ids.length === openTodos.length) {
-        shouldCelebrateAllDoneRef.current = true;
-      }
-
       completeTodos(ids);
     }
 
@@ -909,6 +835,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
   };
 
   const handleDragStart = (event: DragStartEvent) => {
+    resetDropAnimation();
     const activeId = String(event.active.id);
     setActiveDragId(activeId);
     setActiveDragOverId(null);
@@ -987,7 +914,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
       const coordinates = latestDragPointerCoordinates;
 
       if (activeTodo && rect && coordinates) {
-        void showFloatingCard(
+        floatCard(
           buildTodoDragPreviewPayload({
             todo: activeTodo,
             groups,
@@ -999,8 +926,9 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
             coordinates,
           }),
         );
+      } else {
+        void hideDragPreview();
       }
-      void hideDragPreview();
       return;
     }
     if (floatingTodosEnabled) {
@@ -1057,7 +985,26 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
     if (draftRef.current) {
       syncTextareaHeight(draftRef.current);
     }
-  }, [draft]);
+  }, [draft, t.todos.quickAddPlaceholder]);
+
+  useEffect(() => {
+    const input = draftRef.current;
+    if (!input || typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    let previousWidth = input.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      const width = input.offsetWidth;
+      if (width !== previousWidth) {
+        previousWidth = width;
+        syncTextareaHeight(input);
+      }
+    });
+
+    observer.observe(input, { box: "border-box" });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!editingTodoId) {
@@ -1157,7 +1104,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
         ? t.todos.bulkDeleteConfirm
         : t.todos.bulkDateConfirm;
   const toolbarButtonClass =
-    "inline-flex h-[35px] w-[35px] min-h-[35px] min-w-[35px] shrink-0 items-center justify-center rounded-[9px] border border-[rgba(213,198,180,0.7)] bg-[rgba(255,255,255,0.62)] p-[7px] text-[var(--brown-strong)] shadow-[0_5px_10px_rgba(61,49,34,0.045)] transition-colors hover:bg-[rgba(255,255,255,0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(47,107,255,0.3)]";
+    "inline-flex h-[35px] w-[35px] min-h-[35px] min-w-[35px] shrink-0 items-center justify-center rounded-[9px] border border-[var(--theme-border)] bg-[var(--theme-field-start)] p-[7px] text-[var(--brown-strong)] shadow-[0_5px_10px_rgba(61,49,34,0.045)] transition-colors hover:bg-[rgba(255,255,255,0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(47,107,255,0.3)]";
   const selectAllButtonClass = allVisibleSelected
     ? "inline-flex h-[35px] w-[35px] min-h-[35px] min-w-[35px] shrink-0 items-center justify-center rounded-[9px] border border-[rgba(31,168,122,0.5)] bg-[rgba(31,168,122,0.95)] p-[7px] text-white shadow-[0_8px_16px_rgba(31,168,122,0.18)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(47,107,255,0.3)]"
     : toolbarButtonClass;
@@ -1243,7 +1190,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                 <XIcon size={21} />
               </motion.button>
             </div>
-            <span className="min-w-0 truncate px-1 text-[10px] font-semibold text-[var(--muted)]">
+            <span className="min-w-0 truncate px-1 type-toolbar-label text-[var(--muted)]">
               {t.todos.selectedCount(selectedTodoCount)}
             </span>
           </motion.div>
@@ -1285,7 +1232,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
               data-tooltip={t.todos.filterGroups}
               className={`${toolbarButtonClass} relative opacity-78 ${
                 isFilterActive
-                  ? "border-[rgba(156,126,94,0.5)] bg-[rgba(255,249,243,0.96)] text-[var(--brown-strong)]"
+                  ? "border-[var(--theme-action-border)] bg-[var(--theme-action-soft)] text-[var(--theme-action-text)]"
                   : ""
               }`}
               whileHover={{ y: -1, scale: 1.02 }}
@@ -1309,7 +1256,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
     <section className="cq-module flex h-full min-h-0 flex-col gap-2">
       <motion.div
         data-no-window-drag="true"
-        className="paper-button relative mx-1 mt-1 flex w-[calc(100%-0.5rem)] flex-col items-start gap-0.5 overflow-hidden rounded-[20px] border-[rgba(193,214,220,0.58)] bg-[linear-gradient(135deg,rgba(255,251,246,0.9),rgba(240,249,249,0.82)_48%,rgba(255,248,239,0.86))] px-2.5 py-1 text-left shadow-[0_12px_24px_rgba(61,49,34,0.085),inset_0_1px_0_rgba(255,255,255,0.72)]"
+        className="paper-button relative mx-1 mt-1 flex w-[calc(100%-0.5rem)] flex-col items-start gap-0.5 overflow-hidden rounded-[20px] border-[var(--theme-border)] bg-[linear-gradient(135deg,var(--theme-card-start),var(--theme-card-end))] px-2.5 py-1 text-left shadow-[var(--shadow-button)]"
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         whileHover={{ y: -1.5, scale: 1.005 }}
@@ -1320,7 +1267,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
           className="pointer-events-none absolute inset-0 opacity-60"
           style={{
             backgroundImage:
-              "radial-gradient(rgba(30,25,21,0.045) 0.6px, transparent 0.6px), linear-gradient(90deg, rgba(31,168,122,0.1), transparent 36%, rgba(47,107,255,0.08))",
+              "radial-gradient(var(--theme-action-soft) 0.6px, transparent 0.6px), linear-gradient(90deg, var(--theme-ambient-one), transparent 36%, var(--theme-ambient-two))",
             backgroundSize: "10px 10px, 100% 100%",
           }}
         />
@@ -1330,9 +1277,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
           data-guide="todo-calendar"
           data-tooltip={t.todos.openCalendar}
           data-tooltip-placement="bottom"
-          className={`relative z-10 grid min-h-[52px] w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-[15px] px-2 py-2 text-left outline-none transition-colors hover:bg-[rgba(255,255,255,0.34)] focus-visible:ring-2 focus-visible:ring-[rgba(47,107,255,0.32)] ${
-            isAllDoneCelebrating ? "todo-all-done-cheer" : ""
-          }`}
+          className="relative z-10 grid min-h-[52px] w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-[15px] px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--theme-action-soft)] focus-visible:ring-2 focus-visible:ring-[var(--theme-selection-ring)]"
           onClick={() => setIsCalendarOpen(true)}
         >
           <span className="min-w-0">
@@ -1356,7 +1301,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                 </span>
               ) : null}
               {isAllDoneForSelectedDate ? (
-                <span className="todo-date-celebration-chip" data-celebrating={isAllDoneCelebrating ? "true" : undefined}>
+                <span className="todo-date-status-chip" data-tone="jade">
                   {t.todos.allDone}
                 </span>
               ) : null}
@@ -1364,7 +1309,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
           ) : null}
           {selectedDateLabel ? (
             <span className="flex shrink-0 flex-col items-end justify-center gap-1">
-              <span className="shrink-0 rounded-[12px] border border-[rgba(81,127,145,0.14)] bg-[rgba(239,248,249,0.86)] px-3 py-1.5 text-[11.5px] font-bold leading-none text-[var(--status-upcoming)]">
+              <span className="shrink-0 rounded-[12px] border border-[var(--theme-action-border)] bg-[var(--theme-action-soft)] px-3 py-1.5 text-[11.5px] font-bold leading-none text-[var(--theme-action-text)]">
                 {selectedDateLabel}
               </span>
             </span>
@@ -1395,7 +1340,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="relative flex h-full items-center justify-center rounded-[24px] border border-dashed border-[rgba(213,198,180,0.88)] bg-[rgba(255,255,255,0.34)] px-6 text-center text-[12.5px] leading-6 text-[var(--muted)]"
+              className="relative flex h-full items-center justify-center rounded-[24px] border border-dashed border-[var(--theme-border)] bg-[var(--theme-inset-start)] px-6 text-center text-[12.5px] leading-6 text-[var(--muted)]"
             >
               {dockInsertionIndex === 0 ? (
                 <div
@@ -1405,7 +1350,12 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                   className="pointer-events-none absolute left-4 right-4 top-4 h-[3px] rounded-full bg-[rgb(31,168,122)] shadow-[0_0_0_3px_rgba(31,168,122,0.16)]"
                 />
               ) : null}
-              {baseVisibleTodos.length === 0 ? t.todos.empty : t.todos.filteredEmpty}
+              {baseVisibleTodos.length === 0 ? (
+                <div>
+                  <p>{t.todos.empty}</p>
+                  <p>{t.todos.emptyEditHint}</p>
+                </div>
+              ) : t.todos.filteredEmpty}
             </motion.div>
           ) : (
             <div className="flex flex-col gap-2 pb-1 pt-2">
@@ -1425,7 +1375,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
               >
                 <SortableContext items={openTodos.map((todo) => todo.id)} strategy={verticalListSortingStrategy}>
                   <div className="flex flex-col gap-1.5">
-                    <AnimatePresence>
+                    <AnimatePresence custom={doneTodos.map((todo) => todo.id)}>
                       {openTodos.map((todo, index) => (
                         <TodoItem
                           key={todo.id}
@@ -1434,8 +1384,9 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                           onDelete={handleDeleteTodo}
                           onEdit={openEditDialog}
                           onSelect={toggleSelectedTodo}
-                          onToggle={handleToggleTodo}
+                          onToggle={toggleTodo}
                           dropPreview={false}
+                          isFloatingOut={pendingCardIds.includes(todo.id)}
                           dockInsertionEdge={
                             dockInsertionIndex === 0 && todo.id === dockVisibleOpenTodos[0]?.id
                               ? "before"
@@ -1453,14 +1404,12 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                   </div>
                 </SortableContext>
 
-                {typeof document !== "undefined"
+                {!isFloatingDrop && typeof document !== "undefined"
                   ? createPortal(
                       <DragOverlay
+                        style={{ visibility: isLocalDragPreviewVisible ? "visible" : "hidden" }}
                         modifiers={[centerOverlayToCursor]}
-                        dropAnimation={{
-                          duration: 180,
-                          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-                        }}
+                        dropAnimation={null}
                       >
                         {activeDragTodo ? (
                           <TodoItemPreview
@@ -1476,7 +1425,10 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
               </DndContext>
 
               {doneTodos.length > 0 ? (
-                <div className="flex flex-col gap-1.5 pt-0.5">
+                <div className="flex flex-col gap-1.5">
+                  <h3 className="todo-completed-heading type-metadata-label">
+                    {t.todos.completedSection}
+                  </h3>
                   <AnimatePresence>
                     {doneTodos.map((todo) => (
                       <CompletedTodoItem
@@ -1485,7 +1437,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                         onDelete={handleDeleteTodo}
                         onEdit={openEditDialog}
                         onSelect={toggleSelectedTodo}
-                        onToggle={handleToggleTodo}
+                        onToggle={toggleTodo}
                         isSelected={selectedVisibleTodoIds.includes(todo.id)}
                         selectionMode={isSelectionMode}
                       />
@@ -1499,79 +1451,71 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
         </div>
       </motion.div>
 
-      <div className="pb-1.5">
+      <div className="pb-1">
         <form
           ref={formRef}
           data-guide="todo-quick-add"
-          className="paper-card relative overflow-visible rounded-[18px] px-2.5 py-1.5"
+          className="paper-card panel-footer relative overflow-visible"
           onSubmit={handleSubmit}
         >
           <label htmlFor="todo-input" className="sr-only">
             {t.todos.quickAdd}
           </label>
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_68px] items-center gap-2">
-            <textarea
-              ref={draftRef}
-              id="todo-input"
-              data-guide="todo-quick-input"
-              rows={1}
-              value={draft}
-              onChange={(event) => setDraft(event.currentTarget.value)}
-              onCopy={(event: ClipboardEvent<HTMLTextAreaElement>) => {
-                const selectionStart = event.currentTarget.selectionStart ?? 0;
-                const selectionEnd = event.currentTarget.selectionEnd ?? selectionStart;
-                const text = event.currentTarget.value.slice(selectionStart, selectionEnd);
+          <textarea
+            ref={draftRef}
+            id="todo-input"
+            data-guide="todo-quick-input"
+            rows={1}
+            value={draft}
+            onChange={(event) => setDraft(event.currentTarget.value)}
+            onCopy={(event: ClipboardEvent<HTMLTextAreaElement>) => {
+              const selectionStart = event.currentTarget.selectionStart ?? 0;
+              const selectionEnd = event.currentTarget.selectionEnd ?? selectionStart;
+              const text = event.currentTarget.value.slice(selectionStart, selectionEnd);
 
-                if (!text) {
-                  return;
-                }
+              if (!text) {
+                return;
+              }
 
-                event.preventDefault();
-                if (isNativeFloatemHost()) {
-                  void writePlainTextToClipboard(text);
-                  return;
-                }
+              event.preventDefault();
+              if (isNativeFloatemHost()) {
+                void writePlainTextToClipboard(text);
+                return;
+              }
 
-                event.clipboardData.setData("text/plain", text);
-              }}
-              onInput={(event) => syncTextareaHeight(event.currentTarget)}
-              onPaste={(event) => {
-                event.preventDefault();
-                const text = event.clipboardData.getData("text/plain");
+              event.clipboardData.setData("text/plain", text);
+            }}
+            onInput={(event) => syncTextareaHeight(event.currentTarget)}
+            onPaste={(event) => {
+              event.preventDefault();
+              const text = event.clipboardData.getData("text/plain");
 
-                if (text) {
-                  replaceDraftSelection(event.currentTarget, text);
-                  return;
-                }
+              if (text) {
+                replaceDraftSelection(event.currentTarget, text);
+                return;
+              }
 
-                if (isNativeFloatemHost()) {
-                  void handleDraftPaste(event.currentTarget);
-                }
-              }}
-              onKeyDown={handleDraftKeyDown}
-              placeholder={t.todos.quickAddPlaceholder}
-              className="textarea-reset surface-field wrap-anywhere min-h-[48px] min-w-0 rounded-[14px] px-3 py-2 text-[14px] font-medium leading-[1.35] text-[var(--dark-text)] outline-none placeholder:text-[12px] placeholder:leading-[1.25] placeholder:text-[var(--muted)]"
-            />
-            <div className="flex items-center justify-end">
-              <motion.button
-                type="submit"
-                aria-label={t.todos.add}
-                data-guide="todo-quick-submit"
-                data-tooltip={t.todos.quickAddSubmitTooltip}
-                data-tooltip-align="left"
-                disabled={!draft.trim()}
-                className={`quick-add-submit inline-flex h-10 w-16 items-center justify-center rounded-full border transition-colors ${
-                  draft.trim()
-                    ? "paper-button paper-button-primary border-transparent"
-                    : "border-[rgba(213,198,180,0.94)] bg-[rgba(227,221,213,0.72)] text-[rgba(160,152,143,0.96)] shadow-none"
-                }`}
-                whileHover={draft.trim() ? { y: -2, scale: 1.03 } : undefined}
-                whileTap={draft.trim() ? { scale: 0.97 } : undefined}
-              >
-                <CornerDownLeftIcon size={15} />
-              </motion.button>
-            </div>
-          </div>
+              if (isNativeFloatemHost()) {
+                void handleDraftPaste(event.currentTarget);
+              }
+            }}
+            onKeyDown={handleDraftKeyDown}
+            placeholder={t.todos.quickAddPlaceholder}
+            className="todo-input-field wrap-anywhere max-h-[92px] min-h-9 min-w-0 flex-1 resize-none overflow-x-hidden overflow-y-auto px-3 py-[8.5px] type-status-bar-label leading-4 text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)] placeholder:[font:inherit]"
+          />
+          <motion.button
+            type="submit"
+            aria-label={t.todos.add}
+            data-guide="todo-quick-submit"
+            data-tooltip={t.todos.quickAddSubmitTooltip}
+            data-tooltip-align="left"
+            disabled={!draft.trim()}
+            className="quick-add-submit card-control inline-flex size-9 shrink-0 items-center justify-center rounded-[8px] disabled:opacity-50"
+            whileHover={draft.trim() ? { y: -2, scale: 1.03 } : undefined}
+            whileTap={draft.trim() ? { scale: 0.97 } : undefined}
+          >
+            <CornerDownLeftIcon size={16} />
+          </motion.button>
         </form>
       </div>
 
@@ -1599,8 +1543,8 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                     role="dialog"
                     aria-modal="true"
                     aria-label={t.todos.openCalendar}
-                    className="paper-panel flex max-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col overflow-hidden rounded-[24px] p-4 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
-                    initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                    className="floatem-dialog paper-panel flex max-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col overflow-hidden rounded-[24px] p-4 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
+                    initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.98, y: 8 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
@@ -1654,8 +1598,8 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                     role="dialog"
                     aria-modal="true"
                     aria-label={t.todos.editDialogTitle}
-                    className="paper-panel flex w-full max-w-[420px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
-                    initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                    className="floatem-dialog paper-panel flex w-full max-w-[420px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
+                    initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.98, y: 8 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
@@ -1707,7 +1651,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                           value={editDraft}
                           onChange={(event) => setEditDraft(event.currentTarget.value)}
                           placeholder={t.todos.titlePlaceholder}
-                          className="surface-field min-w-0 rounded-[16px] px-3 py-2.5 text-[12.5px] font-medium text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
+                          className="todo-input-field min-w-0 px-3 py-2.5 type-todo-title text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
                         />
                       </label>
 
@@ -1774,8 +1718,8 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                     role="dialog"
                     aria-modal="true"
                     aria-label={dateChangeDialog.title}
-                    className="paper-panel flex max-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col overflow-hidden rounded-[24px] p-4 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
-                    initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                    className="floatem-dialog paper-panel flex max-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col overflow-hidden rounded-[24px] p-4 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
+                    initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.98, y: 8 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
@@ -1850,8 +1794,8 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                     role="dialog"
                     aria-modal="true"
                     aria-label={pendingBulkTitle}
-                    className="paper-panel flex w-full max-w-[390px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
-                    initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                    className="floatem-dialog paper-panel flex w-full max-w-[390px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
+                    initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.98, y: 8 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}

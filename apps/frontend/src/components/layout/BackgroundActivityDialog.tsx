@@ -105,6 +105,7 @@ export function BackgroundActivityDialog({ onOpenChange }: BackgroundActivityDia
     isNativeFloatemHost() &&
     isLoaded &&
     status !== null &&
+    status.status !== "developmentLocal" &&
     !status.enabled &&
     !suppressBackgroundActivityPrompt &&
     !dismissedForCurrentDisabledState;
@@ -177,19 +178,14 @@ export function BackgroundActivityDialog({ onOpenChange }: BackgroundActivityDia
             aria-modal="true"
             aria-labelledby="background-activity-title"
             aria-describedby="background-activity-body"
-            className="paper-panel relative w-full max-w-[416px] overflow-hidden rounded-[26px] p-4 shadow-[0_28px_56px_rgba(30,25,21,0.22)]"
-            initial={{ opacity: 0, scale: 0.95, y: 14 }}
+            className="floatem-dialog paper-panel relative w-full max-w-[416px] overflow-hidden rounded-[26px] p-4 shadow-[0_28px_56px_rgba(30,25,21,0.22)]"
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.985, y: 8 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[26px]">
-              <div className="absolute inset-x-10 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.95),transparent)]" />
-              <div className="absolute -right-12 -top-10 h-36 w-36 rounded-full bg-[rgba(255,122,89,0.12)] blur-3xl" />
-            </div>
-
             <div className="relative flex items-start gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[rgba(255,122,89,0.12)] text-[var(--brown-strong)]">
+              <span className="dialog-symbol">
                 <KeyboardIcon size={17} />
               </span>
               <div className="min-w-0">
@@ -202,7 +198,7 @@ export function BackgroundActivityDialog({ onOpenChange }: BackgroundActivityDia
               </div>
             </div>
 
-            <p className="relative mt-3 rounded-[16px] border border-[rgba(213,198,180,0.72)] bg-[rgba(255,252,248,0.74)] px-3 py-2.5 text-[11px] leading-5 text-[var(--muted)]">
+            <p className="relative mt-2 text-[11px] leading-5 text-[var(--muted)]">
               {t.backgroundActivityPrompt.detail}
             </p>
 

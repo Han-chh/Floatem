@@ -18,7 +18,7 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
 
   return (
     <div
-      className="w-full rounded-[16px] border border-[var(--border)]/80 bg-[rgba(30,25,21,0.05)] p-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]"
+      className="w-full rounded-[16px] border border-[var(--border)]/80 bg-[var(--theme-action-soft)] p-[3px] shadow-[inset_0_1px_0_var(--theme-highlight)]"
       role="tablist"
       aria-label={t.app.sectionsAria}
     >
@@ -36,9 +36,9 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
             data-tooltip={tab.label}
             data-tooltip-placement="bottom"
             className={clsx(
-              "relative min-w-0 rounded-[12px] px-2 py-1 text-[12px] font-semibold tracking-normal text-[var(--muted)]",
+              "relative min-w-0 rounded-[12px] px-2 py-1 type-navigation-label tracking-normal text-[var(--muted)]",
               activeTab === tab.id &&
-                "text-[var(--dark-text)] shadow-[0_10px_20px_rgba(61,49,34,0.12)]",
+                "text-[var(--dark-text)] shadow-[var(--shadow-button)]",
             )}
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.985 }}
@@ -47,7 +47,7 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
             {activeTab === tab.id ? (
               <motion.span
                 layoutId="tab-pill"
-                className="absolute inset-0 rounded-[12px] bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(250,245,237,0.94))] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
+                className="absolute inset-0 rounded-[12px] bg-[linear-gradient(180deg,var(--theme-button-start),var(--theme-button-end))] shadow-[inset_0_1px_0_var(--theme-highlight)]"
                 transition={{ type: "spring", stiffness: 340, damping: 30 }}
               />
             ) : null}

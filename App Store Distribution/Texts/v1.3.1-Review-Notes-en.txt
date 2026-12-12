@@ -1,0 +1,16 @@
+Floatem 1.3.1 (build 93) — App Review Notes
+
+Floatem is a macOS menu-bar app for notes and tasks, requiring macOS 14.0 or later. No account, credentials, or server is required. Notes, tasks, reminders, and preferences are stored locally. The app has no cloud sync, ads, or analytics uploads.
+
+Suggested review steps:
+1. Open Floatem from Finder, Spotlight, or the App Store. The main window should appear directly. Hide it and open the app again to show the window.
+2. On a fresh installation, one setup dialog offers reminder notifications, launch at login, and language selection. Notification and login options start checked and can be unchecked. The language field shows the detected system language and offers Automatic, Simplified Chinese, and English. Confirmation requests the selected system permissions; macOS determines whether access is granted.
+3. A separate dialog introduces the default Shift + Space shortcut. After acknowledgement, use Shift + Space to show or hide Floatem, or open it from the menu bar. The shortcut can be changed in Settings.
+4. Create a note or unfinished task and drag it completely outside the main window. Releasing creates an editable, resizable floating card, transfers focus to it, and leaves no stale drag preview. Drag the card back into the main window to return it.
+5. Click another app. After approximately 2.5 seconds without focus, the floating card smoothly fades to 65% opacity. Clicking it restores full opacity. Try repeated focus changes, dragging, and editing to check the caret and drag cursor.
+6. Collapse and expand notes in the main window and in floating cards. Floating windows should follow the header and body height. Also drag an already-collapsed note out of the main window and check that it appears and can expand.
+7. Floating cards can be pinned to the desktop. Enable Open Floatem at login to restore pinned cards on subsequent launches. Login-item launches and wake recovery remain in the background without showing the main window.
+8. Switch among the six themes and check card borders while editing and application dialogs. Enter settings categories and return to the index using all three animation styles at fast, medium, and slow speeds. The index should restore its scroll position, and outgoing pages should not accept input.
+9. Add a date and reminder to a task to test local notifications. If permission is missing, the app offers guidance. Notification authorization and login-item approval remain controlled by macOS.
+
+Existing users keep their settings and do not repeat completed onboarding. These instructions apply to the Release build, whose default shortcut is Shift + Space. No test account is needed.

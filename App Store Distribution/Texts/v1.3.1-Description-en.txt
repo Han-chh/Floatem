@@ -1,0 +1,20 @@
+Press the default Shift + Space shortcut to bring up Floatem.
+
+Floatem is a local-first notes and tasks app for Mac. The default Shift + Space shortcut brings up your workspace so you can capture an idea, plan your next step, and return to your work. You can also use the menu-bar icon or customize the shortcut in settings.
+
+Drag a note or task out of the main window to create an editable, freely resizable floating card. Pin reference material to your desktop to keep it close.
+
+With Floatem, you can:
+
+• Press Shift + Space to quickly access notes and tasks
+• Format notes with rich text, colors, and collapsible content
+• Organize notes and tasks with groups, filters, and sorting
+• Give tasks dates and local reminders
+• Keep editable floating cards beside your work
+• Pin cards to the desktop; enable Open Floatem at login to restore them when you log in
+• Choose from six light themes and use English or Simplified Chinese
+• Learn everyday workflows with built-in help and an interactive guide
+
+No account required. Floatem has no cloud sync, ads, or analytics uploads. Notes, tasks, reminders, preferences, and card positions are saved automatically in local app data on your Mac.
+
+Default shortcut: Shift + Space. Keep ideas close and important things in sight.

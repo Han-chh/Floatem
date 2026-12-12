@@ -128,7 +128,7 @@ export type DragPreviewPayload =
 
 export type HotkeyRegistrationState = {
   shortcut: string;
-  registration: "registered" | "conflict" | "unsupported";
+  registration: "registered" | "conflict" | "unsupported" | "starting" | "repairing" | "invalid" | "approvalRequired" | "agentUnavailable" | "hostMissing";
   message?: string;
 };
 
@@ -209,7 +209,7 @@ export type HostBridge<TLoadAllResult, TNotes, TTodos, TSettings> = {
   setAlwaysOnTop: (enabled: boolean) => Promise<void>;
   showDragPreview: (payload: DragPreviewPayload) => Promise<void>;
   hideDragPreview: () => Promise<void>;
-  showFloatingCard: (payload: DragPreviewPayload) => Promise<void>;
+  showFloatingCard: (payload: DragPreviewPayload) => Promise<boolean>;
   closeFloatingCard: (card: FloatingCardReference) => Promise<void>;
   resizeFloatingCard: (size: FloatingCardResize) => Promise<void>;
   getFloatingCardScreenPlacement: () => Promise<FloatingCardScreenPlacement | null>;

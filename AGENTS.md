@@ -7,3 +7,7 @@ Root `package.json` is the version/build source of truth. Keep the frontend pack
 The app repository is `Han-chh/Floatem`. The ignored `website/` directory is a separate repository, `Han-chh/Floatem-App`; commit and push each repository independently. Preserve existing website screenshots/videos unless requested. Do not commit local build artifacts or unrelated user files.
 
 Publishing authorization in the current task takes precedence: local-only tasks stay local; authorized app releases include the corresponding website release metadata and sandbox synchronization. Do not infer App Store upload or review submission merely from a Git push request.
+
+## Dialog controls
+
+Use square checkboxes, checked by default, for notification and login permissions in first-run setup. Other dialog choice rows and dropdown options stay unboxed, using a checkmark for selection. Use Floatem-themed custom listboxes with keyboard support instead of native `<select>` controls, so dropdowns match the app’s Note/Todo UI.

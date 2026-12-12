@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "framer-motion";
 import { floatemBranding } from "@floatem/branding";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getLaunchAtLoginStatus, registerHotkey } from "../../hooks/usePlatform";
 import { captureShortcutFromKeyEvent, getShortcutDisplayLabel } from "../../lib/hotkeyCapture";
 import { useI18n } from "../../lib/i18n";
@@ -15,6 +15,7 @@ import {
 import { getFloatemBridge, isNativeFloatemHost } from "../../lib/nativeBridge";
 import { formatTimeInTimeZone } from "../../lib/timeZoneDate";
 import { getSettingsMenuMotionConfig, type TransitionDirection } from "../../lib/transitionMotion";
+import { withTimeout } from "../../lib/withTimeout";
 import { useSettingsStore } from "../../store/settingsStore";
 import {
   AlertTriangleIcon,
@@ -332,7 +333,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const restoreDefaults = useSettingsStore((state) => state.restoreDefaults);
   const scrollRegionRef = useRef<HTMLDivElement | null>(null);
   const homeScrollPositionRef = useRef(0);
-  const restoreHomeScrollRef = useRef(false);
+  const registerScrollRegion = useCallback((node: HTMLDivElement) => { scrollRegionRef.current = node; }, []);
   const [activeCategory, setActiveCategory] = useState<SettingsCategoryId | null>(null);
   const [categoryDirection, setCategoryDirection] = useState<TransitionDirection>(1);
   const [capturedShortcut, setCapturedShortcut] = useState<string | null>(null);
@@ -354,12 +355,6 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   useAutoDismissFeedback(defaultsFeedback, setDefaultsFeedback);
   useAutoDismissFeedback(notificationFeedback, setNotificationFeedback);
   useAutoDismissFeedback(systemFeedback, setSystemFeedback);
-
-  useEffect(() => {
-    if (activeCategory && scrollRegionRef.current) {
-      scrollRegionRef.current.scrollTop = 0;
-    }
-  }, [activeCategory]);
 
   useEffect(() => {
     if (activeCategory !== "general" || typeof window === "undefined") {
@@ -488,13 +483,11 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
 
   const openCategory = (category: SettingsCategoryId) => {
     homeScrollPositionRef.current = scrollRegionRef.current?.scrollTop ?? 0;
-    restoreHomeScrollRef.current = false;
     setCategoryDirection(1);
     setActiveCategory(category);
   };
 
   const closeCategory = () => {
-    restoreHomeScrollRef.current = true;
     setCategoryDirection(-1);
     setActiveCategory(null);
   };
@@ -606,10 +599,20 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     setNotificationFeedback(null);
 
     try {
-      await getFloatemBridge().testReminderNotification({
-        soundEnabled: enableReminderSound,
-        language,
-      });
+      const bridge = getFloatemBridge();
+      if (bridge.checkNotificationPermission) {
+        const permission = await withTimeout(
+          bridge.checkNotificationPermission({ language }),
+          15000,
+          t.settings.reminderTestTimeout,
+        );
+        if (!permission.allowed) throw new Error(t.settings.reminderTestTimeout);
+      }
+      await withTimeout(
+        bridge.testReminderNotification({ soundEnabled: enableReminderSound, language }),
+        8000,
+        t.settings.reminderTestTimeout,
+      );
       setNotificationFeedback({
         text: enableReminderSound ? t.settings.reminderTestSoundSuccess : t.settings.reminderTestMutedSuccess,
         tone: "success",
@@ -641,7 +644,11 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     setIsOpeningNotificationSettings(true);
 
     try {
-      await getFloatemBridge().openNotificationSettings();
+      await withTimeout(
+        getFloatemBridge().openNotificationSettings(),
+        8000,
+        t.settings.notificationOpenSettingsFailed,
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : t.settings.notificationOpenSettingsFailed;
       setNotificationFeedback({
@@ -708,25 +715,18 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   return (
     <section data-testid="settings-panel" data-guide="settings-overview" className="relative h-full min-h-0">
       <div
-        ref={scrollRegionRef}
-        data-testid="settings-scroll-region"
-        className="settings-scroll-region paper-scroll relative h-full overflow-y-auto px-3 pb-4 pt-4"
+        className="relative h-full overflow-hidden"
         style={categoryMotion.sceneStyle}
       >
-        <ThemeAtmosphere scrollRootRef={scrollRegionRef} />
-        <div data-theme-scroll-content className="relative z-10 min-h-full">
+        <div className="absolute inset-0 z-10">
           <AnimatePresence mode={categoryMotion.presenceMode} initial={false} custom={categoryDirection}>
           {activeCategory && currentCategory ? (
-            <motion.div
+            <SettingsRoute
               key={activeCategory}
-              custom={categoryDirection}
-              variants={categoryMotion.variants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={categoryMotion.transition}
-              style={categoryMotion.contentStyle}
-              className="min-h-full will-change-transform"
+              direction={categoryDirection}
+              motionConfig={categoryMotion}
+              registerScroll={registerScrollRegion}
+              scrollPosition={0}
             >
               <div className="relative z-40 mb-5 overflow-visible">
                 <div className="mb-4 flex min-w-0 items-start justify-between gap-3">
@@ -837,24 +837,14 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
 
                 {activeCategory === "about" ? <AboutFloatemSettings /> : null}
               </div>
-            </motion.div>
+            </SettingsRoute>
           ) : (
-            <motion.div
+            <SettingsRoute
               key="settings-home"
-              onAnimationComplete={() => {
-                if (restoreHomeScrollRef.current && scrollRegionRef.current) {
-                  scrollRegionRef.current.scrollTop = homeScrollPositionRef.current;
-                  restoreHomeScrollRef.current = false;
-                }
-              }}
-              custom={categoryDirection}
-              variants={categoryMotion.variants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={categoryMotion.transition}
-              style={categoryMotion.contentStyle}
-              className="min-h-full will-change-transform"
+              direction={categoryDirection}
+              motionConfig={categoryMotion}
+              registerScroll={registerScrollRegion}
+              scrollPosition={homeScrollPositionRef.current}
             >
               <div className="relative z-40 mb-5 grid grid-cols-[minmax(0,1fr)_auto] gap-3 overflow-visible">
                 <div className="min-w-0">
@@ -926,7 +916,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
                   onClick={() => void handleQuitApplication()}
                 />
               </div>
-            </motion.div>
+            </SettingsRoute>
           )}
           </AnimatePresence>
         </div>
@@ -946,8 +936,8 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
               role="dialog"
               aria-modal="true"
               aria-label={t.settings.dialogTitle}
-              className="paper-panel max-h-full w-full max-w-[420px] overflow-y-auto rounded-[28px] p-5 shadow-[0_30px_60px_rgba(30,25,21,0.2)]"
-              initial={{ opacity: 0, scale: 0.96, y: 16 }}
+              className="floatem-dialog paper-panel max-h-full w-full max-w-[420px] overflow-y-auto rounded-[28px] p-5 shadow-[0_30px_60px_rgba(30,25,21,0.2)]"
+              initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 10 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
@@ -977,12 +967,12 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
               </div>
 
               <div className="space-y-4">
-                <div className="rounded-[20px] border border-[rgba(213,198,180,0.88)] bg-white/84 p-4">
+                <div className="dialog-section">
                   <p className="text-[11px] font-semibold text-[var(--muted)]">{t.settings.currentShortcut}</p>
                   <p className="mt-2 text-[14px] font-semibold text-[var(--brown-strong)]">{getShortcutDisplayLabel(hotkey)}</p>
                 </div>
 
-                <div className="rounded-[20px] border border-[rgba(47,107,255,0.16)] bg-[rgba(47,107,255,0.06)] p-4">
+                <div className="dialog-inset p-3">
                   <p className="mb-2 inline-flex items-center gap-2 text-[12px] font-semibold text-[#2853C7]">
                     <KeyboardIcon size={15} />
                     {t.settings.dialogRecorded}
@@ -1628,7 +1618,7 @@ function NotificationSettings({
           </ol>
         </div>
         {notificationFeedback ? (
-          <p className={`mt-3 text-[11px] font-medium leading-5 ${feedbackClassName(notificationFeedback.tone)}`}>
+          <p role="status" className={`mt-3 text-[11px] font-medium leading-5 ${feedbackClassName(notificationFeedback.tone)}`}>
             {notificationFeedback.text}
           </p>
         ) : null}
@@ -1643,10 +1633,16 @@ function NotificationSettings({
             className="paper-button inline-flex shrink-0 items-center justify-center rounded-[14px] px-3 py-2 text-[12px] font-semibold text-[var(--dark-text)]"
             whileHover={{ y: -2, scale: 1.02 }}
             whileTap={{ scale: 0.985 }}
+            disabled={isTestingNotification}
             onClick={handleTestReminderNotification}
           >
             {isTestingNotification ? `${t.settings.reminderTestButton}...` : t.settings.reminderTestButton}
           </motion.button>
+          {isTestingNotification ? (
+            <p role="status" className="basis-full text-[11px] leading-5 text-[var(--muted)]">
+              {t.settings.reminderTestPending}
+            </p>
+          ) : null}
         </div>
       </SettingSection>
     </>
@@ -1734,5 +1730,45 @@ function AboutFloatemSettings() {
         <p>© 2026 Hank Chen. All rights reserved.</p>
       </footer>
     </>
+  );
+}
+
+
+function SettingsRoute({ children, direction, motionConfig, registerScroll, scrollPosition }: {
+  children: ReactNode;
+  direction: TransitionDirection;
+  motionConfig: ReturnType<typeof getSettingsMenuMotionConfig>;
+  registerScroll: (node: HTMLDivElement) => void;
+  scrollPosition: number;
+}) {
+  const isPresent = useIsPresent();
+  const reduceMotion = useReducedMotion();
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (isPresent && ref.current) {
+      registerScroll(ref.current);
+      ref.current.scrollTop = scrollPosition;
+    }
+  }, [isPresent, registerScroll, scrollPosition]);
+  return (
+    <motion.div
+      ref={ref}
+      data-testid={isPresent ? "settings-scroll-region" : undefined}
+      aria-hidden={!isPresent}
+      {...(!isPresent ? { inert: "" } : {})}
+      custom={direction}
+      variants={motionConfig.variants}
+      initial={reduceMotion ? false : "initial"}
+      animate="animate"
+      exit="exit"
+      transition={reduceMotion ? { duration: 0 } : motionConfig.transition}
+      style={motionConfig.contentStyle}
+      className="settings-scroll-region paper-scroll absolute inset-0 overflow-y-auto px-3 pb-4 pt-4"
+    >
+      <ThemeAtmosphere scrollRootRef={ref} />
+      <div data-theme-scroll-content className="relative z-10 min-h-full">
+        {children}
+      </div>
+    </motion.div>
   );
 }

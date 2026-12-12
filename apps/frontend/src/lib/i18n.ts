@@ -61,6 +61,34 @@ type MessageCatalog = {
     chineseSystemBody: string;
     chineseSystemTitle: string;
   };
+  shortcutIssue: { title: string; body: string; approvalBody: string };
+  firstRun: {
+    title: string;
+    body: string;
+    notifications: string;
+    notificationsBody: string;
+    notificationsPending: string;
+    notificationsUnavailable: string;
+    login: string;
+    loginBody: string;
+    language: string;
+    detectedLanguage: string;
+    supportedLanguages: string;
+    detectingLanguage: string;
+    unknownLanguage: string;
+    automaticLanguage: (language: string) => string;
+    systemNote: string;
+    continue: string;
+    applying: string;
+    error: string;
+    shortcutError: string;
+    shortcutTitle: string;
+    shortcutBody: string;
+    shortcutMore: string;
+    debugShortcut: string;
+    done: string;
+    backgroundBody: string;
+  };
   firstLaunchHelpHint: {
     title: string;
     body: string;
@@ -228,6 +256,8 @@ type MessageCatalog = {
     reminderTestButton: string;
     reminderTestBody: string;
     reminderTestFailed: string;
+    reminderTestPending: string;
+    reminderTestTimeout: string;
     reminderTestMutedSuccess: string;
     reminderTestSoundSuccess: string;
     reminderTestTitle: string;
@@ -324,6 +354,7 @@ type MessageCatalog = {
     editDialogSubtitle: string;
     editDialogTitle: string;
     empty: string;
+    emptyEditHint: string;
     exitSelection: string;
     filteredEmpty: string;
     filterGroups: string;
@@ -381,6 +412,7 @@ type MessageCatalog = {
     setReminder: string;
     specificTimeTitle: string;
     statusDone: string;
+    completedSection: string;
     statusUndone: string;
     today: string;
     tomorrow: string;
@@ -442,8 +474,8 @@ const messages: Record<AppLanguage, MessageCatalog> = {
     },
     backgroundActivityPrompt: {
       title: "Allow Floatem to run in the background",
-      body: "Floatem's background item is turned off, so the global shortcut cannot restore Floatem after the main app exits.",
-      detail: "Allow Floatem in System Settings to keep Shift + Space available after sleep. Floatem does not monitor or record your keyboard input.",
+      body: "Allow background access to reopen Floatem with the shortcut after quitting.",
+      detail: "Enable Floatem in System Settings → General → Login Items & Extensions.",
       notNow: "Not now",
       dontShowAgain: "Don't show again",
       openSettings: "Open System Settings",
@@ -457,6 +489,38 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       switchToEnglish: "Switch to English",
       chineseSystemBody: "Your Mac’s system language is Chinese, while Floatem is using English. Would you like to switch Floatem to Simplified Chinese?",
       chineseSystemTitle: "Switch to Chinese?",
+    },
+    shortcutIssue: {
+      title: "Shortcut unavailable",
+      body: "Open Floatem from Finder, Spotlight or the menu bar. Check or change the shortcut in Settings.",
+      approvalBody: "Allow Floatem in System Settings → General → Login Items & Extensions to use the shortcut after quitting the app.",
+    },
+    firstRun: {
+      title: "Set up Floatem",
+      body: "Choose your starting preferences. You can change them later in Settings.",
+      notifications: "Allow reminder notifications",
+      notificationsBody: "Get notified when a todo is due.",
+      notificationsPending: "If macOS shows a Floatem notification prompt, choose Allow. You can start using Floatem now.",
+      notificationsUnavailable: "You can start using Floatem now. To enable reminders later, go to System Settings → Notifications → Floatem.",
+      login: "Open Floatem at login",
+      loginBody: "Keep the shortcut ready after signing in.",
+      language: "App language",
+      detectedLanguage: "Detected system language",
+      supportedLanguages: "Supported languages",
+      detectingLanguage: "Detecting system language…",
+      unknownLanguage: "Could not detect the system language",
+      automaticLanguage: (language) => `Automatic (recommended: ${language})`,
+      systemNote: "macOS may ask you to confirm notifications, login or background access.",
+      continue: "Continue",
+      applying: "Applying…",
+      error: "Setup could not finish. Try again, or turn off the unavailable option.",
+      shortcutError: "Floatem could not save this step. Click Got it again, or reopen Floatem to resume setup.",
+      shortcutTitle: "Bring Floatem back anytime",
+      shortcutBody: "Default keyboard shortcut",
+      shortcutMore: "Show or hide Floatem from any app. Change the shortcut in Settings, or open Floatem through Finder or Spotlight.",
+      debugShortcut: "This Debug app uses Option + Shift + Space so it can run alongside the installed app.",
+      done: "Got it, start using Floatem",
+      backgroundBody: "Background access is off. The shortcut works while Floatem is running; allow background access to reopen it after quitting.",
     },
     firstLaunchHelpHint: {
       title: "Your guide is right here",
@@ -627,6 +691,8 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       reminderTestButton: "Send test notification",
       reminderTestBody: "Trigger a local system notification in about two seconds so you can verify alerts and sound.",
       reminderTestFailed: "Floatem could not schedule the test notification.",
+      reminderTestPending: "If macOS asks for permission, choose Allow in the Floatem notification prompt.",
+      reminderTestTimeout: "The notification test did not finish. Check for a macOS permission prompt or enable Floatem in System Settings → Notifications, then try again.",
       reminderTestMutedSuccess: "Test notification scheduled. It will arrive silently in about two seconds.",
       reminderTestSoundSuccess: "Test notification scheduled. It should arrive with sound in about two seconds.",
       reminderTestTitle: "Test notification",
@@ -723,6 +789,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       editDialogSubtitle: "Update the todo title while keeping its status and reminder.",
       editDialogTitle: "Edit todo",
       empty: "No tasks yet. Add a compact todo below.",
+      emptyEditHint: "Click a todo to edit it.",
       exitSelection: "Exit selection",
       filteredEmpty: "No todos match the selected groups.",
       filterGroups: "Filter todo groups",
@@ -761,7 +828,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       precise: "precise",
       previousMonth: "Previous month",
       quickAdd: "Quick add",
-      quickAddPlaceholder: "Enter to add a todo\nClick a todo to edit it",
+      quickAddPlaceholder: "Enter to add a todo",
       quickAddSubmitTooltip: "Enter to add · Shift+Enter for new line",
       quickShortcutsTitle: "Quick shortcuts",
       reminder: "Reminder",
@@ -769,7 +836,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       reminderPastTooltip: "Already passed",
       reminderExpiredTooltip: "This reminder has expired",
       notificationPermissionTitle: "Notifications are turned off",
-      notificationPermissionBody: "The reminder was saved, but Floatem cannot notify you until notifications are enabled in system settings.",
+      notificationPermissionBody: "The reminder was saved. If macOS shows a Floatem notification prompt, choose Allow. You can also enable Floatem in System Settings → Notifications.",
       notificationPermissionOpenSettings: "Open settings",
       notSameDay: "Not same day",
       reorder: "Reorder todo",
@@ -782,6 +849,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       setReminder: "Set reminder",
       specificTimeTitle: "Specific time",
       statusDone: "done",
+      completedSection: "Completed",
       statusUndone: "undone",
       today: "Today",
       tomorrow: "Tomorrow",
@@ -839,8 +907,8 @@ const messages: Record<AppLanguage, MessageCatalog> = {
     },
     backgroundActivityPrompt: {
       title: "允许 Floatem 在后台运行",
-      body: "Floatem 的后台项目当前已关闭，因此主应用退出后，全局快捷键无法恢复 Floatem。",
-      detail: "请在系统设置中允许 Floatem 在后台运行，以便系统睡眠后仍可使用 Shift + Space。Floatem 不会监听或记录你的键盘输入。",
+      body: "允许后台运行后，退出应用也能用快捷键重新唤起。",
+      detail: "请在系统设置 → 通用 → 登录项与扩展中开启 Floatem。",
       notNow: "暂不",
       dontShowAgain: "不再显示",
       openSettings: "打开系统设置",
@@ -854,6 +922,38 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       switchToEnglish: "切换到 English",
       chineseSystemBody: "检测到 Mac 系统语言为中文，而 Floatem 当前使用英文。是否将 Floatem 切换为简体中文界面？",
       chineseSystemTitle: "切换到中文界面？",
+    },
+    shortcutIssue: {
+      title: "快捷键暂不可用",
+      body: "仍可从 Finder、Spotlight 或菜单栏打开 Floatem。请在设置中检查或更改快捷键。",
+      approvalBody: "请在系统设置 → 通用 → 登录项与扩展中允许 Floatem 在后台运行，退出应用后才能用快捷键重新唤起。",
+    },
+    firstRun: {
+      title: "设置 Floatem",
+      body: "选择初始偏好，之后随时可在设置中更改。",
+      notifications: "允许提醒通知",
+      notificationsBody: "待办到期时及时收到提醒。",
+      notificationsPending: "如果 macOS 显示 Floatem 的通知授权提示，可选择「允许」。你可以直接开始使用 Floatem。",
+      notificationsUnavailable: "你可以直接开始使用 Floatem。稍后可前往「系统设置 → 通知 → Floatem」开启提醒。",
+      login: "登录时启动 Floatem",
+      loginBody: "登录 Mac 后即可使用快捷键。",
+      language: "界面语言",
+      detectedLanguage: "侦测到的系统语言",
+      supportedLanguages: "支持的语言",
+      detectingLanguage: "正在侦测系统语言…",
+      unknownLanguage: "未能侦测系统语言",
+      automaticLanguage: (language) => `自动（推荐：${language}）`,
+      systemNote: "macOS 可能会要求你确认通知、登录启动或后台运行权限。",
+      continue: "继续",
+      applying: "正在设置…",
+      error: "设置未能完成，请重试，或取消勾选暂时不可用的选项。",
+      shortcutError: "这一步未能保存。请再次点击「记住了，开始使用」，或重新打开 Floatem 继续设置。",
+      shortcutTitle: "随时唤起 Floatem",
+      shortcutBody: "默认快捷键",
+      shortcutMore: "在任何应用中按下，即可显示或隐藏 Floatem。可在设置中修改，也可通过 Finder 或 Spotlight 打开。",
+      debugShortcut: "此 Debug 测试版使用 Option + Shift + Space，可与正式版同时运行。",
+      done: "记住了，开始使用",
+      backgroundBody: "后台运行尚未开启。应用运行时可使用快捷键；允许后台运行后，退出应用也能用快捷键重新唤起。",
     },
     firstLaunchHelpHint: {
       title: "用户指引就在这里",
@@ -1024,6 +1124,8 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       reminderTestButton: "发送测试通知",
       reminderTestBody: "约 2 秒后触发一条本机 macOS 通知，用来确认提醒横幅和声音是否正常。",
       reminderTestFailed: "Floatem 无法安排这条测试通知。",
+      reminderTestPending: "如果 macOS 显示 Floatem 的通知授权提示，请选择「允许」。",
+      reminderTestTimeout: "测试通知未能完成。请查看 macOS 的授权提示，或在「系统设置 → 通知」中开启 Floatem 的通知后重试。",
       reminderTestMutedSuccess: "测试通知已加入队列，约 2 秒后会以静音方式送达。",
       reminderTestSoundSuccess: "测试通知已加入队列，约 2 秒后应该会带声音送达。",
       reminderTestTitle: "测试通知",
@@ -1128,6 +1230,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       bulkDeleteDialogTitle: "\u5220\u9664\u6240\u9009\u5f85\u529e",
       bulkSetDate: "\u8bbe\u5b9a\u65e5\u671f",
       changeTodoDate: "\u66f4\u6539\u5f85\u529e\u65e5\u671f",
+      emptyEditHint: "\u70b9\u51fb\u5f85\u529e\u53ef\u7f16\u8f91\u3002",
       exitSelection: "\u9000\u51fa\u590d\u9009",
       filteredEmpty: "\u5f53\u524d\u5206\u7ec4\u7b5b\u9009\u4e0b\u6ca1\u6709\u5339\u914d\u7684\u5f85\u529e\u3002",
       filterGroups: "\u7b5b\u9009\u5f85\u529e\u5206\u7ec4",
@@ -1161,7 +1264,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       precise: "精确",
       previousMonth: "上个月",
       quickAdd: "快速添加",
-      quickAddPlaceholder: "Enter \u6dfb\u52a0\u5f85\u529e\n\u70b9\u51fb\u5f85\u529e\u53ef\u7f16\u8f91",
+      quickAddPlaceholder: "Enter \u6dfb\u52a0\u5f85\u529e",
       quickAddSubmitTooltip: "Enter \u6dfb\u52a0 \u00b7 Shift+Enter \u6362\u884c",
       quickShortcutsTitle: "快捷选择",
       reminder: "提醒",
@@ -1169,7 +1272,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       reminderPastTooltip: "已过时",
       reminderExpiredTooltip: "该提醒已经过时",
       notificationPermissionTitle: "通知权限未开启",
-      notificationPermissionBody: "提醒已保存，但 Floatem 暂时无法发送通知。请在系统设置中开启通知权限。",
+      notificationPermissionBody: "提醒已保存。如果 macOS 显示 Floatem 的通知授权提示，请选择「允许」。也可以在「系统设置 → 通知」中开启 Floatem 的通知。",
       notificationPermissionOpenSettings: "打开系统设置",
       notSameDay: "非当日",
       reorder: "重新排序待办",
@@ -1180,6 +1283,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       setReminder: "设置提醒",
       specificTimeTitle: "具体时间",
       statusDone: "已完成",
+      completedSection: "已完成",
       statusUndone: "未完成",
       today: "\u4eca\u5929",
       tomorrow: "明天",

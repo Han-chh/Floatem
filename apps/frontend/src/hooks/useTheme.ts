@@ -1,11 +1,14 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { useSettingsStore } from "../store/settingsStore";
 import { getFloatemBridge } from "../lib/nativeBridge";
+import type { ThemeId } from "../lib/models";
 
-export function useTheme() {
-  const theme = useSettingsStore((state) => state.theme);
+export function useTheme({ override, syncWithHost = true }: { override?: ThemeId; syncWithHost?: boolean } = {}) {
+  const savedTheme = useSettingsStore((state) => state.theme);
+  const theme = override ?? savedTheme;
+  const settingsLoaded = useSettingsStore((state) => state.isLoaded);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (typeof document === "undefined") {
       return;
     }
@@ -20,10 +23,12 @@ export function useTheme() {
     root.style.colorScheme = "light";
     syncVisibility();
     document.addEventListener("visibilitychange", syncVisibility);
-    void getFloatemBridge().setWindowTheme?.(theme);
+    if (syncWithHost && settingsLoaded) {
+      void getFloatemBridge().setWindowTheme?.(theme);
+    }
 
     return () => document.removeEventListener("visibilitychange", syncVisibility);
-  }, [theme]);
+  }, [theme, settingsLoaded, syncWithHost]);
 
   return { resolvedTheme: theme };
 }

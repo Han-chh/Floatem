@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../../lib/i18n";
@@ -9,7 +9,7 @@ import { formatDateKeyInTimeZone, formatTimestampInTimeZone } from "../../lib/ti
 import type { TimeFormat } from "../../lib/models";
 import { useSettingsStore } from "../../store/settingsStore";
 import { useTodosStore } from "../../store/todosStore";
-import { CalendarDaysIcon, CheckSquareIcon, CircleCheckBigIcon, PushPinIcon, SquarePenIcon, Trash2Icon, XIcon } from "../icons/AppIcons";
+import { CalendarDaysIcon, CheckIcon, PushPinIcon, SquarePenIcon, Trash2Icon, XIcon } from "../icons/AppIcons";
 import { TodoGroupDialog } from "./TodoGroupDialog";
 import { ReminderPicker } from "./ReminderPicker";
 
@@ -19,11 +19,12 @@ type TodoItemProps = {
   onDelete: (id: string, target: DOMRect) => void;
   onEdit?: (todo: TodoItemModel) => void;
   onSelect?: (id: string) => void;
-  onToggle: (id: string, target: DOMRect, nextDone: boolean) => void;
+  onToggle: (id: string, nextDone: boolean) => void;
   dropPreview?: boolean;
   dockInsertionEdge?: "before" | "after" | null;
   isSelected?: boolean;
   selectionMode?: boolean;
+  isFloatingOut?: boolean;
 };
 
 function SelectionCheckbox({
@@ -43,13 +44,7 @@ function SelectionCheckbox({
       aria-label={label}
       data-tooltip={label}
       data-tooltip-align="left"
-      className={`todo-card-select-button inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border ${
-        isSelected
-          ? "border-[rgba(31,168,122,0.5)] bg-[rgba(31,168,122,0.95)] text-white shadow-[0_8px_16px_rgba(31,168,122,0.18)]"
-          : "border-[rgba(156,126,94,0.28)] bg-[rgba(255,255,255,0.82)] text-[rgba(156,126,94,0.72)] shadow-[0_6px_12px_rgba(61,49,34,0.06)]"
-      }`}
-      whileHover={{ y: -1.5, scale: 1.04 }}
-      whileTap={{ scale: 0.96 }}
+      className="todo-card-check inline-flex h-7 w-7 shrink-0 items-center justify-center"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={
         onSelect
@@ -60,23 +55,10 @@ function SelectionCheckbox({
           : undefined
       }
     >
-      {isSelected ? <CheckSquareIcon size={15} /> : <span aria-hidden="true" className="h-3.5 w-3.5 rounded-[3px] border border-current" />}
+      <span aria-hidden="true" className="todo-check-face">
+        {isSelected ? <CheckIcon size={12} /> : null}
+      </span>
     </motion.button>
-  );
-}
-
-function GroupColorGlyph({ color, size = "md" }: { color: string; size?: "sm" | "md" }) {
-  const outerSizeClass = size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4";
-  const innerSizeClass = size === "sm" ? "h-2 w-2" : "h-2.5 w-2.5";
-
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex ${outerSizeClass} items-center justify-center rounded-full border border-white/80 shadow-[0_3px_7px_rgba(0,0,0,0.08)]`}
-      style={{ backgroundColor: `${color}24`, boxShadow: `0 0 0 2px ${color}14` }}
-    >
-      <span className={`${innerSizeClass} rounded-full border border-white/80`} style={{ backgroundColor: color }} />
-    </span>
   );
 }
 
@@ -87,7 +69,7 @@ type TodoRowBodyProps = {
   onDelete?: (target: DOMRect) => void;
   onOpenGroupDialog?: () => void;
   onSelect?: () => void;
-  onToggle?: (target: DOMRect, nextDone: boolean) => void;
+  onToggle?: (nextDone: boolean) => void;
   preview?: boolean;
   isDraggingPlaceholder?: boolean;
   isDropTargetPreview?: boolean;
@@ -105,12 +87,6 @@ function getStatusMeta(todo: TodoItemModel, doneFallbackLabel: string, timeZone:
       reminderLabel: todo.reminderAt ? formatTimestampInTimeZone(todo.reminderAt, timeZone, "compact", timeFormat) : doneFallbackLabel,
       reminderClass:
         "border-[rgba(150,154,151,0.13)] bg-[rgba(226,230,227,0.34)] text-[rgba(118,123,119,0.68)]",
-      toggleClass:
-        "border-[rgba(31,168,122,0.18)] bg-[linear-gradient(180deg,rgba(97,205,164,0.76),rgba(69,173,132,0.72))] text-white shadow-[0_8px_16px_rgba(31,168,122,0.14)]",
-      strikeClass: "bg-[rgba(132,136,133,0.4)]",
-      cardClass:
-        "border-[rgba(184,189,185,0.34)] bg-[linear-gradient(180deg,rgba(230,234,231,0.34),rgba(219,224,220,0.22))]",
-      accent: "rgba(154,160,156,0.36)",
     };
   }
 
@@ -119,13 +95,7 @@ function getStatusMeta(todo: TodoItemModel, doneFallbackLabel: string, timeZone:
       label: "undone",
       reminderLabel: "",
       reminderClass:
-        "border-[rgba(213,198,180,0.92)] bg-[rgba(255,255,255,0.86)] text-[var(--muted)]",
-      toggleClass:
-        "border-[rgba(213,198,180,0.98)] bg-[rgba(255,255,255,0.82)] text-[var(--brown-strong)]",
-      strikeClass: "bg-[rgba(138,97,63,0.88)]",
-      cardClass:
-        "border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))]",
-      accent: "rgba(156,126,94,0.86)",
+        "border-[var(--theme-border)] bg-[var(--theme-field-start)] text-[var(--muted)]",
     };
   }
 
@@ -135,12 +105,6 @@ function getStatusMeta(todo: TodoItemModel, doneFallbackLabel: string, timeZone:
       reminderLabel: formatTimestampInTimeZone(todo.reminderAt, timeZone, "time", timeFormat),
       reminderClass:
         "border-[rgba(150,154,151,0.24)] bg-[rgba(226,230,227,0.58)] text-[rgba(105,111,107,0.76)]",
-      toggleClass:
-        "border-[rgba(150,154,151,0.22)] bg-[rgba(255,255,255,0.82)] text-[rgba(105,111,107,0.78)]",
-      strikeClass: "bg-[rgba(132,136,133,0.52)]",
-      cardClass:
-        "border-[rgba(213,198,180,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,247,239,0.95))]",
-      accent: "rgba(132,136,133,0.72)",
     };
   }
 
@@ -153,12 +117,6 @@ function getStatusMeta(todo: TodoItemModel, doneFallbackLabel: string, timeZone:
       reminderLabel: formatTimestampInTimeZone(todo.reminderAt, timeZone, "compact", timeFormat),
       reminderClass:
         "border-[rgba(181,74,77,0.16)] bg-[var(--status-overdue-soft)] text-[var(--status-overdue)]",
-      toggleClass:
-        "border-[rgba(181,74,77,0.18)] bg-[rgba(255,255,255,0.82)] text-[var(--status-overdue)]",
-      strikeClass: "bg-[rgba(181,74,77,0.92)]",
-      cardClass:
-        "border-[rgba(232,198,200,0.92)] bg-[linear-gradient(180deg,rgba(255,251,251,0.98),rgba(255,241,241,0.95))]",
-      accent: "rgba(181,74,77,0.9)",
     };
   }
 
@@ -167,13 +125,7 @@ function getStatusMeta(todo: TodoItemModel, doneFallbackLabel: string, timeZone:
       label: "today",
       reminderLabel: formatTimestampInTimeZone(todo.reminderAt, timeZone, "time", timeFormat),
       reminderClass:
-        "border-[rgba(192,120,80,0.16)] bg-[var(--status-today-soft)] text-[var(--status-today)]",
-      toggleClass:
-        "border-[rgba(192,120,80,0.18)] bg-[rgba(255,255,255,0.82)] text-[var(--status-today)]",
-      strikeClass: "bg-[rgba(192,120,80,0.92)]",
-      cardClass:
-        "border-[rgba(231,205,188,0.92)] bg-[linear-gradient(180deg,rgba(255,252,248,0.98),rgba(255,244,235,0.95))]",
-      accent: "rgba(192,120,80,0.9)",
+        "border-[var(--theme-action-border)] bg-[var(--theme-action-soft)] text-[var(--theme-action-text)]",
     };
   }
 
@@ -181,13 +133,7 @@ function getStatusMeta(todo: TodoItemModel, doneFallbackLabel: string, timeZone:
     label: "upcoming",
     reminderLabel: formatTimestampInTimeZone(todo.reminderAt, timeZone, "compact", timeFormat),
     reminderClass:
-      "border-[rgba(81,127,145,0.16)] bg-[var(--status-upcoming-soft)] text-[var(--status-upcoming)]",
-    toggleClass:
-      "border-[rgba(81,127,145,0.18)] bg-[rgba(255,255,255,0.82)] text-[var(--status-upcoming)]",
-    strikeClass: "bg-[rgba(81,127,145,0.92)]",
-    cardClass:
-      "border-[rgba(193,214,220,0.92)] bg-[linear-gradient(180deg,rgba(249,252,252,0.98),rgba(239,248,249,0.95))]",
-    accent: "rgba(81,127,145,0.9)",
+      "border-[var(--theme-border)] bg-[var(--theme-field-start)] text-[var(--theme-action-text)]",
   };
 }
 
@@ -203,24 +149,14 @@ function isFloatingTodoInteractiveTarget(target: EventTarget | null) {
   return target instanceof Element && Boolean(target.closest(FLOATING_TODO_INTERACTIVE_SELECTOR));
 }
 
-function getTodoCardSurface(todo: TodoItemModel, groupAccentColor: string) {
-  const groupMist = colorWithAlpha(groupAccentColor, todo.done ? "10" : "24");
-  const groupWash = colorWithAlpha(groupAccentColor, todo.done ? "0b" : "18");
-  const groupGlow = colorWithAlpha(groupAccentColor, todo.done ? "16" : "2e");
-
+function getTodoCardSurface(todo: TodoItemModel, groupAccentColor: string, hasAssignedGroup: boolean) {
   if (todo.done) {
-    return [
-      `radial-gradient(circle at 10% 0%, ${groupGlow}, transparent 34%)`,
-      `linear-gradient(138deg, ${groupWash}, rgba(246,248,246,0.74) 46%, ${groupMist})`,
-      "linear-gradient(180deg, rgba(241,244,241,0.86), rgba(229,234,230,0.76))",
-    ].join(", ");
+    return undefined;
   }
 
-  return [
-    `radial-gradient(circle at 10% -8%, ${groupGlow}, transparent 38%)`,
-    `linear-gradient(135deg, ${groupWash}, rgba(255,255,255,0.78) 46%, ${groupMist})`,
-    "linear-gradient(180deg, rgba(255,252,248,0.98), rgba(255,247,239,0.9))",
-  ].join(", ");
+  const tint = colorWithAlpha(groupAccentColor, "18");
+  const base = "linear-gradient(180deg, var(--theme-card-start), var(--theme-card-end))";
+  return hasAssignedGroup ? `linear-gradient(140deg, ${tint}, transparent 65%), ${base}` : base;
 }
 
 function getTodoGroupStyle(groupAccentColor: string, hasAssignedGroup: boolean): CSSProperties {
@@ -278,22 +214,11 @@ function TodoRowBody({
   return (
     <>
       {hasAssignedGroup && !isDraggingPlaceholder ? (
-        <>
-          <div
-            className={`todo-group-card-texture pointer-events-none absolute inset-0 ${todo.done ? "opacity-[0.35]" : "opacity-[0.65]"}`}
-            style={{
-              backgroundImage:
-                `radial-gradient(${colorWithAlpha(groupAccentColor, "2e")} 0.7px, transparent 0.8px), radial-gradient(circle at 12% 0%, ${colorWithAlpha(groupAccentColor, "20")}, transparent 42%)`,
-              backgroundSize: "17px 17px, 100% 100%",
-            }}
-          />
-          <div
-            className="pointer-events-none absolute inset-y-2 left-2 w-2 rounded-full opacity-90 shadow-[0_5px_12px_rgba(61,49,34,0.08)]"
-            style={{
-              background: `linear-gradient(180deg, ${groupAccentColor}, ${colorWithAlpha(groupAccentColor, "9c")} 54%, rgba(255,255,255,0.24))`,
-            }}
-          />
-        </>
+        <div
+          aria-hidden="true"
+          className="todo-group-card-rail pointer-events-none absolute inset-y-2 left-0 w-[3px] rounded-r-full"
+          style={{ backgroundColor: colorWithAlpha(groupAccentColor, todo.done ? "55" : "85") }}
+        />
       ) : null}
       {isDropTargetPreview ? (
         <div className="pointer-events-none absolute inset-[2px] rounded-[18px] border-2 border-[rgba(31,168,122,0.82)] bg-[rgba(31,168,122,0.05)] shadow-[0_0_0_4px_rgba(31,168,122,0.14)]" />
@@ -309,16 +234,6 @@ function TodoRowBody({
               {order}
             </span>
           ) : null}
-          {!todo.done && !selectionMode ? (
-            <span
-              className="pointer-events-none absolute right-0 inset-y-0 my-auto h-6.5 w-6.5 rounded-full opacity-95"
-              style={{
-                boxShadow: `0 0 0 3px ${status.accent}2b`,
-                background:
-                  "radial-gradient(circle at 30% 30%, rgba(255,255,255,0.78), rgba(255,255,255,0) 62%)",
-              }}
-            />
-          ) : null}
           {canSelectTodo ? (
             <SelectionCheckbox isSelected={isSelected} label={selectionLabel} onSelect={onSelect} />
           ) : selectionMode ? (
@@ -331,29 +246,20 @@ function TodoRowBody({
               data-action="todo-completion"
               data-tooltip={todo.done ? t.todos.restoreTask : t.todos.completeTask}
               disabled={preview}
-              className={`relative inline-flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-full border text-[9.5px] font-bold outline-none shadow-[0_6px_12px_rgba(61,49,34,0.08)] focus-visible:outline-none ${status.toggleClass}`}
-              whileHover={canUseItemActions ? { scale: 1.06 } : undefined}
-              whileTap={canUseItemActions ? { scale: 0.93 } : undefined}
+              className="todo-card-check relative inline-flex h-6.5 w-6.5 shrink-0 items-center justify-center"
               onPointerDown={canUseItemActions ? (event) => event.stopPropagation() : undefined}
               onClick={
                 onToggle
                   ? (event) => {
                       event.stopPropagation();
-                      onToggle(event.currentTarget.getBoundingClientRect(), !todo.done);
+                      onToggle(!todo.done);
                     }
                   : undefined
               }
             >
-              {!todo.done ? (
-                <span
-                  className="pointer-events-none absolute inset-[1px] rounded-full opacity-70"
-                  style={{
-                    background:
-                      "radial-gradient(circle at 28% 28%, rgba(255,255,255,0.82), rgba(255,255,255,0) 58%)",
-                  }}
-                />
-              ) : null}
-              <CircleCheckBigIcon size={12.5} />
+              <span aria-hidden="true" className="todo-check-face">
+                {todo.done ? <CheckIcon size={12} className="todo-completion-mark" /> : null}
+              </span>
             </motion.button>
           )}
         </div>
@@ -361,12 +267,15 @@ function TodoRowBody({
         <div className="todo-row-text">
           <div className="relative min-w-0">
             <p
-              className={`wrap-anywhere pr-1 text-[14px] font-semibold leading-[1.4] ${
-                todo.done ? "text-[rgba(136,141,137,0.92)]" : "text-[var(--dark-text)]"
+              className={`wrap-anywhere pr-1 type-todo-title ${
+                todo.done ? "todo-completed-text text-[var(--muted)]" : "text-[var(--dark-text)]"
               }`}
             >
               {todo.text}
             </p>
+            {hasAssignedGroup ? (
+              <p className="truncate type-metadata-label leading-tight text-[var(--muted)]">{groupLabel}</p>
+            ) : null}
           </div>
         </div>
 
@@ -380,9 +289,7 @@ function TodoRowBody({
                   aria-pressed={desktopPinned}
                   data-action="desktop-pin"
                   data-tooltip={desktopPinned ? t.common.removeFromDesktop : t.common.keepOnDesktop}
-                  className={`paper-icon-button todo-card-action-button inline-flex shrink-0 items-center justify-center rounded-full border p-0 ${
-                    desktopPinned ? "text-[var(--accent-cobalt)]" : ""
-                  }`}
+                  className="card-control todo-card-action-button inline-flex shrink-0 items-center justify-center rounded-[6px]"
                   whileHover={{ y: -1.5, scale: 1.06 }}
                   whileTap={{ scale: 0.94 }}
                   onPointerDown={(event) => event.stopPropagation()}
@@ -401,20 +308,12 @@ function TodoRowBody({
                   </span>
                 </motion.button>
               ) : null}
-              <motion.button
+              <button
                 type="button"
                 aria-label={t.todos.changeGroup}
+                aria-description={groupLabel}
                 data-action="todo-group"
-                data-tooltip={`${t.todos.group}: ${groupLabel}`}
-                className="paper-icon-button todo-card-action-button todo-card-group-button inline-flex shrink-0 items-center justify-center rounded-full border p-0"
-                style={{
-                  borderColor: `${groupAccentColor}88`,
-                  background: `radial-gradient(circle at 32% 24%, rgba(255,255,255,0.9), transparent 42%), linear-gradient(180deg, ${colorWithAlpha(groupAccentColor, "28")}, ${colorWithAlpha(groupAccentColor, "12")}), rgba(255,255,255,0.9)`,
-                  boxShadow: `0 0 0 3px ${colorWithAlpha(groupAccentColor, "16")}, 0 8px 16px rgba(61,49,34,0.08)`,
-                  color: groupAccentColor,
-                }}
-                whileHover={canUseItemActions ? { y: -1.5, scale: 1.06 } : undefined}
-                whileTap={canUseItemActions ? { scale: 0.94 } : undefined}
+                className="card-control todo-card-action-button inline-flex shrink-0 items-center justify-center rounded-[6px]"
                 onPointerDown={canUseItemActions ? (event) => event.stopPropagation() : undefined}
                 onClick={
                   canUseItemActions && onOpenGroupDialog
@@ -425,13 +324,17 @@ function TodoRowBody({
                     : undefined
                 }
               >
-                <GroupColorGlyph color={groupAccentColor} size="sm" />
-              </motion.button>
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: hasAssignedGroup ? groupAccentColor : "var(--border-strong)" }}
+                />
+              </button>
 
               {todo.done ? (
                 completedReminderLabel ? (
                   <span
-                    className={`inline-flex max-w-full min-w-0 shrink items-center gap-1.5 rounded-full border px-2.5 py-1.25 text-[10.5px] font-semibold shadow-[0_7px_14px_rgba(61,49,34,0.04)] ${status.reminderClass}`}
+                    className="min-w-0 shrink truncate px-1 type-metadata-label text-[var(--muted)]"
                     title={completedReminderLabel}
                   >
                     {completedReminderLabel}
@@ -458,13 +361,7 @@ function TodoRowBody({
                 data-action={isDockAction ? "dock" : "todo-delete"}
                 data-tooltip={isDockAction ? t.common.close : t.todos.delete}
                 data-tooltip-align="left"
-                className={`paper-icon-button todo-card-action-button inline-flex h-6.5 min-w-10 items-center justify-center rounded-full px-2.5 ${
-                  isDockAction
-                    ? "border-[rgba(151,156,152,0.2)] bg-[rgba(236,239,237,0.74)] text-[rgba(101,106,103,0.82)] shadow-[0_5px_12px_rgba(61,49,34,0.04)]"
-                    : todo.done
-                      ? "border-[rgba(151,156,152,0.14)] bg-[rgba(236,239,237,0.54)] text-[rgba(128,134,130,0.62)] shadow-[0_5px_12px_rgba(61,49,34,0.035)]"
-                      : "paper-button-danger"
-                }`}
+                className="card-control todo-card-action-button inline-flex shrink-0 items-center justify-center rounded-[6px]"
                 whileHover={isInteractive ? { y: -1.5, scale: 1.03 } : undefined}
                 whileTap={isInteractive ? { scale: 0.97 } : undefined}
                 onPointerDown={isInteractive ? (event) => event.stopPropagation() : undefined}
@@ -484,36 +381,23 @@ function TodoRowBody({
         </div>
       </div>
 
-      {todo.done && !isDraggingPlaceholder ? (
-        <motion.span
-          aria-hidden="true"
-          initial={{ opacity: 0, scaleX: 0.18 }}
-          animate={{ opacity: 1, scaleX: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          className={`todo-done-strike-line ${status.strikeClass}`}
-        />
-      ) : null}
     </>
   );
 }
 
 export function TodoItemPreview({ todo, width, order }: { todo: TodoItemModel; width?: number; order?: number }) {
-  const { t } = useI18n();
   const groups = useTodosStore((state) => state.groups);
-  const timeZone = useSettingsStore((state) => state.timeZone);
-  const timeFormat = useSettingsStore((state) => state.timeFormat);
   const groupAccentColor = resolveTodoAccentColor(todo, groups);
   const hasAssignedGroup = Boolean(resolveTodoGroup(todo, groups));
   return (
     <div
       data-card-grouped={hasAssignedGroup}
       data-todo-status={todo.done ? "done" : "active"}
-      className={`content-card-classic paper-card cq-card relative h-full w-full overflow-hidden rounded-[18px] px-2 py-1.25 ${getStatusMeta(todo, t.todos.doneFallback, timeZone, timeFormat).cardClass}`}
+      className="content-card-classic todo-card paper-card cq-card relative h-full w-full overflow-hidden rounded-[18px] px-2 py-1.25"
       style={{
         ...getTodoGroupStyle(groupAccentColor, hasAssignedGroup),
-        background: getTodoCardSurface(todo, groupAccentColor),
-        borderColor: `${groupAccentColor}86`,
+        background: getTodoCardSurface(todo, groupAccentColor, hasAssignedGroup),
+        borderColor: hasAssignedGroup ? colorWithAlpha(groupAccentColor, "40") : undefined,
         width: width ? `${width}px` : "100%",
       }}
     >
@@ -538,20 +422,17 @@ export function FloatingTodoItem({
   order?: number;
   onBeginDrag: () => void;
   onDock: () => void;
-  onToggle: (id: string, target: DOMRect, nextDone: boolean) => void;
+  onToggle: (id: string, nextDone: boolean) => void;
   desktopPinned?: boolean;
   onToggleDesktopPinned?: () => void;
   minHeight?: number;
 }) {
   const { t } = useI18n();
   const groups = useTodosStore((state) => state.groups);
-  const timeZone = useSettingsStore((state) => state.timeZone);
-  const timeFormat = useSettingsStore((state) => state.timeFormat);
   const [isGroupDialogOpen, setIsGroupDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const cardRef = useRef<HTMLElement | null>(null);
   const pendingPointerRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
-  const status = getStatusMeta(todo, t.todos.doneFallback, timeZone, timeFormat);
   const groupAccentColor = resolveTodoAccentColor(todo, groups);
   const hasAssignedGroup = Boolean(resolveTodoGroup(todo, groups));
 
@@ -570,13 +451,13 @@ export function FloatingTodoItem({
         data-testid="todo-item"
         data-todo-item-id={todo.id}
         data-card-grouped={hasAssignedGroup}
+        data-todo-status={todo.done ? "done" : "active"}
         aria-label={t.todos.reorder}
-        className={`content-card-classic paper-card cq-card relative overflow-hidden rounded-[18px] px-2 py-1.25 cursor-grab active:cursor-grabbing ${status.cardClass}`}
+        className="content-card-classic todo-card paper-card cq-card relative overflow-hidden rounded-[18px] px-2 py-1.25 cursor-grab active:cursor-grabbing"
         style={{
           ...getTodoGroupStyle(groupAccentColor, hasAssignedGroup),
-          background: getTodoCardSurface(todo, groupAccentColor),
-          borderColor: `${groupAccentColor}78`,
-          boxShadow: `0 0 0 2px ${colorWithAlpha(groupAccentColor, "14")}, 0 12px 24px ${colorWithAlpha(groupAccentColor, "12")}, 0 10px 22px rgba(61,49,34,0.08)`,
+          background: getTodoCardSurface(todo, groupAccentColor, hasAssignedGroup),
+          borderColor: hasAssignedGroup ? colorWithAlpha(groupAccentColor, "40") : undefined,
           width: width ? `${width}px` : "100%",
           minHeight,
         }}
@@ -642,7 +523,7 @@ export function FloatingTodoItem({
           order={order}
           onDelete={onDock}
           onOpenGroupDialog={() => setIsGroupDialogOpen(true)}
-          onToggle={(target, nextDone) => onToggle(todo.id, target, nextDone)}
+          onToggle={(nextDone) => onToggle(todo.id, nextDone)}
           actionVariant="dock"
           desktopPinned={desktopPinned}
           onToggleDesktopPinned={onToggleDesktopPinned}
@@ -717,8 +598,8 @@ function FloatingTodoEditDialog({
             role="dialog"
             aria-modal="true"
             aria-label={t.todos.editDialogTitle}
-            className="paper-panel flex w-full max-w-[420px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
-            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            className="floatem-dialog paper-panel flex w-full max-w-[420px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 8 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
@@ -767,7 +648,7 @@ function FloatingTodoEditDialog({
                   value={draft}
                   onChange={(event) => setDraft(event.currentTarget.value)}
                   placeholder={t.todos.titlePlaceholder}
-                  className="surface-field min-w-0 rounded-[16px] px-3 py-2.5 text-[12.5px] font-medium text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
+                  className="todo-input-field min-w-0 px-3 py-2.5 type-todo-title text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
                 />
               </label>
 
@@ -833,18 +714,18 @@ export function TodoItem({
   dockInsertionEdge = null,
   isSelected = false,
   selectionMode = false,
+  isFloatingOut = false,
 }: TodoItemProps) {
+  const reduceMotion = useReducedMotion();
   const { t } = useI18n();
+  const hasFloated = useTodosStore((state) => state.floatingTodoIds.includes(todo.id));
   const groups = useTodosStore((state) => state.groups);
-  const timeZone = useSettingsStore((state) => state.timeZone);
-  const timeFormat = useSettingsStore((state) => state.timeFormat);
   const [isGroupDialogOpen, setIsGroupDialogOpen] = useState(false);
   const cardRef = useRef<HTMLElement | null>(null);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: todo.id,
     disabled: selectionMode,
   });
-  const status = getStatusMeta(todo, t.todos.doneFallback, timeZone, timeFormat);
   const groupAccentColor = resolveTodoAccentColor(todo, groups);
   const hasAssignedGroup = Boolean(resolveTodoGroup(todo, groups));
   const setArticleRef = (node: HTMLElement | null) => {
@@ -856,23 +737,25 @@ export function TodoItem({
     <>
       <motion.article
         ref={setArticleRef}
-        layout
-        initial={{ opacity: 0, y: 12, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -14, scale: 0.94 }}
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        whileHover={!isDragging ? { y: -1.5, scale: 1.006 } : undefined}
+        layout={false}
+        initial={reduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit="exit"
+        variants={{
+          exit: (completedIds: readonly string[] = []) => ({
+            opacity: 0,
+            transition: { duration: reduceMotion || completedIds.includes(todo.id) ? 0 : 0.1 },
+          }),
+        }}
+        transition={{ type: "tween", duration: reduceMotion ? 0 : 0.1, ease: "linear" }}
         style={{
           ...getTodoGroupStyle(groupAccentColor, hasAssignedGroup),
-          background: isDragging ? "transparent" : getTodoCardSurface(todo, groupAccentColor),
-          borderColor: isDragging ? "transparent" : `${groupAccentColor}78`,
-          boxShadow: isDragging
-            ? "none"
-            : `0 0 0 2px ${colorWithAlpha(groupAccentColor, "14")}, 0 12px 24px ${colorWithAlpha(groupAccentColor, "12")}, 0 10px 22px rgba(61,49,34,0.08)`,
+          background: isDragging ? "transparent" : getTodoCardSurface(todo, groupAccentColor, hasAssignedGroup),
+          borderColor: isDragging ? "transparent" : hasAssignedGroup ? colorWithAlpha(groupAccentColor, "40") : undefined,
           outline: isDragging ? "none" : undefined,
           // Keep the sortable slot in the list, but never leave the source
           // card's surface behind the DragOverlay while it is being moved.
-          visibility: isDragging ? "hidden" : undefined,
+          visibility: isDragging || isFloatingOut || hasFloated ? "hidden" : undefined,
           transform: CSS.Transform.toString(transform),
           transition,
         }}
@@ -886,7 +769,7 @@ export function TodoItem({
         data-todo-status={todo.done ? "done" : "active"}
         data-dragging={isDragging}
         aria-label={t.todos.reorder}
-        className={`content-card-classic paper-card cq-card mx-1 relative overflow-hidden rounded-[18px] px-2 py-1.25 cursor-grab active:cursor-grabbing ${status.cardClass} ${
+        className={`content-card-classic todo-card paper-card cq-card mx-1 relative overflow-hidden rounded-[18px] px-2 py-1.25 cursor-grab active:cursor-grabbing ${
           isDragging ? "border-transparent bg-transparent shadow-none" : ""
         } ${selectionMode ? "cursor-pointer active:cursor-pointer" : ""}`}
         onClick={() => {
@@ -905,7 +788,7 @@ export function TodoItem({
           onDelete={(target) => onDelete(todo.id, cardRef.current?.getBoundingClientRect() ?? target)}
           onOpenGroupDialog={() => setIsGroupDialogOpen(true)}
           onSelect={() => onSelect?.(todo.id)}
-          onToggle={(target, nextDone) => onToggle(todo.id, target, nextDone)}
+          onToggle={(nextDone) => onToggle(todo.id, nextDone)}
           isDraggingPlaceholder={isDragging}
           isDropTargetPreview={dropPreview}
           isSelected={isSelected}
@@ -936,11 +819,8 @@ export function CompletedTodoItem({
   isSelected = false,
   selectionMode = false,
 }: TodoItemProps) {
-  const { t } = useI18n();
+  const reduceMotion = useReducedMotion();
   const groups = useTodosStore((state) => state.groups);
-  const timeZone = useSettingsStore((state) => state.timeZone);
-  const timeFormat = useSettingsStore((state) => state.timeFormat);
-  const status = getStatusMeta(todo, t.todos.doneFallback, timeZone, timeFormat);
   const groupAccentColor = resolveTodoAccentColor(todo, groups);
   const hasAssignedGroup = Boolean(resolveTodoGroup(todo, groups));
   const [isGroupDialogOpen, setIsGroupDialogOpen] = useState(false);
@@ -950,12 +830,11 @@ export function CompletedTodoItem({
     <>
       <motion.article
         ref={cardRef}
-        layout
-        initial={{ opacity: 0, y: 10, scale: 0.985 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -12, scale: 0.96 }}
-        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-        whileHover={{ y: -1.5, scale: 1.006 }}
+        layout={false}
+        initial={reduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0, transition: { duration: reduceMotion ? 0 : 0.1 } }}
+        transition={{ type: "tween", duration: reduceMotion ? 0 : 0.1, ease: "linear" }}
         data-no-window-drag="true"
         data-testid="todo-item"
         data-todo-item-id={todo.id}
@@ -963,11 +842,10 @@ export function CompletedTodoItem({
         data-todo-status={todo.done ? "done" : "active"}
         style={{
           ...getTodoGroupStyle(groupAccentColor, hasAssignedGroup),
-          background: getTodoCardSurface(todo, groupAccentColor),
-          borderColor: `${groupAccentColor}66`,
-          boxShadow: `0 0 0 2px ${colorWithAlpha(groupAccentColor, "10")}, 0 8px 18px rgba(61,49,34,0.04)`,
+          background: getTodoCardSurface(todo, groupAccentColor, hasAssignedGroup),
+          borderColor: hasAssignedGroup ? colorWithAlpha(groupAccentColor, "40") : undefined,
         }}
-        className={`content-card-classic paper-card cq-card mx-1 relative overflow-hidden rounded-[18px] px-2 py-1.25 ${status.cardClass}`}
+        className="content-card-classic todo-card paper-card cq-card mx-1 relative overflow-hidden rounded-[18px] px-2 py-1.25"
         onClick={() => {
           if (selectionMode && !todo.done) {
             onSelect?.(todo.id);
@@ -983,7 +861,7 @@ export function CompletedTodoItem({
           onDelete={(target) => onDelete(todo.id, cardRef.current?.getBoundingClientRect() ?? target)}
           onOpenGroupDialog={() => setIsGroupDialogOpen(true)}
           onSelect={() => onSelect?.(todo.id)}
-          onToggle={(target, nextDone) => onToggle(todo.id, target, nextDone)}
+          onToggle={(nextDone) => onToggle(todo.id, nextDone)}
           isSelected={isSelected}
           selectionMode={selectionMode}
         />

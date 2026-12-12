@@ -5,6 +5,8 @@ import { TooltipLayer } from "./components/feedback/TooltipLayer";
 import { FloatingNoteApp } from "./components/floating-note/FloatingNoteApp";
 import { AppContextMenu } from "./components/layout/AppContextMenu";
 import { BackgroundActivityDialog } from "./components/layout/BackgroundActivityDialog";
+import { ShortcutIssueDialog } from "./components/layout/ShortcutIssueDialog";
+import { FirstRunDialogs } from "./components/layout/FirstRunDialogs";
 import { PanelShell } from "./components/layout/PanelShell";
 import { LaunchAtLoginDialog } from "./components/layout/LaunchAtLoginDialog";
 import { LanguageMismatchDialog } from "./components/layout/LanguageMismatchDialog";
@@ -26,6 +28,7 @@ import {
 } from "./hooks/usePlatform";
 import { useI18n } from "./lib/i18n";
 import {
+  isNativeFloatemHost,
   subscribeToPanelPosition,
   subscribeToPanelWillOpen,
   subscribeToShortcutInvoked,
@@ -133,11 +136,17 @@ function FloatemApp() {
   const animationSpeed = useSettingsStore((state) => state.animationSpeed);
   const isSettingsLoaded = useSettingsStore((state) => state.isLoaded);
   const hasSeenHelpEntryHint = useSettingsStore((state) => state.hasSeenHelpEntryHint);
+  const hasCompletedFirstRunSetup = useSettingsStore((state) => state.hasCompletedFirstRunSetup);
+  const hasSeenHotkeyHint = useSettingsStore((state) => state.hasSeenHotkeyHint);
+  const isFirstRunFlow = isNativeFloatemHost() && (!hasCompletedFirstRunSetup || !hasSeenHotkeyHint);
+  const didStartFirstRunRef = useRef(false);
+  if (isSettingsLoaded && isFirstRunFlow) didStartFirstRunRef.current = true;
   const setActiveTab = useSettingsStore((state) => state.setActiveTab);
   const noteCards = useNotesStore((state) => state.cards);
   const todoItems = useTodosStore((state) => state.todos);
   const [isBooting, setIsBooting] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
+  const [dismissedShortcutIssue, setDismissedShortcutIssue] = useState<string | null>(null);
   const [showLaunchAtLoginPromptThisSession, setShowLaunchAtLoginPromptThisSession] = useState(false);
   const [isBackgroundActivityPromptOpen, setIsBackgroundActivityPromptOpen] = useState(false);
   const [isLanguageMismatchPromptOpen, setIsLanguageMismatchPromptOpen] = useState(false);
@@ -147,7 +156,7 @@ function FloatemApp() {
   const isDockZoneActive = activeDockZoneTarget !== null;
 
   useAutoSave();
-  useHotkey(hotkey);
+  useHotkey(isSettingsLoaded && (!isNativeFloatemHost() || hasCompletedFirstRunSetup) ? hotkey : "");
 
   useEffect(() => {
     if (!isSettingsLoaded || didResolveFirstRunPromptsRef.current) {
@@ -465,10 +474,16 @@ function FloatemApp() {
   const tabDirection = getTabDirection(activeTab);
   const tabMotion = getTabMotionConfig(transitionStyle, animationSpeed);
   const showHotkeyConflictBanner = hotkeyRegistrationState?.registration === "conflict";
+  const shortcutIssueKey = hotkeyRegistrationState &&
+    ["conflict", "invalid", "approvalRequired", "agentUnavailable", "hostMissing"].includes(hotkeyRegistrationState.registration)
+    ? `${hotkeyRegistrationState.registration}:${hotkeyRegistrationState.shortcut}` : null;
+  const showShortcutIssue = isNativeFloatemHost() && !isBooting && !isFirstRunFlow && shortcutIssueKey !== null && shortcutIssueKey !== dismissedShortcutIssue;
+
 
   return (
     <FrontendErrorBoundary>
       <PanelShell
+      suppressFirstLaunchHelpHint={isFirstRunFlow}
       activeTab={activeTab}
       animationSpeed={animationSpeed}
       banner={
@@ -537,9 +552,21 @@ function FloatemApp() {
         </div>
       )}
       </PanelShell>
-      <LanguageMismatchDialog onOpenChange={setIsLanguageMismatchPromptOpen} />
-      <BackgroundActivityDialog onOpenChange={setIsBackgroundActivityPromptOpen} />
-      {showLaunchAtLoginPromptThisSession && !isLanguageMismatchPromptOpen && !isBackgroundActivityPromptOpen ? <LaunchAtLoginDialog /> : null}
+      <FirstRunDialogs />
+      {showShortcutIssue && hotkeyRegistrationState ? (
+        <ShortcutIssueDialog
+          state={hotkeyRegistrationState}
+          onDismiss={() => setDismissedShortcutIssue(shortcutIssueKey)}
+          onOpenSettings={() => { setDismissedShortcutIssue(shortcutIssueKey); setShowSettings(true); }}
+        />
+      ) : null}
+      {!isBooting && !isFirstRunFlow && !showShortcutIssue && !didStartFirstRunRef.current ? (
+        <>
+          <LanguageMismatchDialog onOpenChange={setIsLanguageMismatchPromptOpen} />
+          {!isLanguageMismatchPromptOpen ? <BackgroundActivityDialog onOpenChange={setIsBackgroundActivityPromptOpen} /> : null}
+          {showLaunchAtLoginPromptThisSession && !isLanguageMismatchPromptOpen && !isBackgroundActivityPromptOpen ? <LaunchAtLoginDialog /> : null}
+        </>
+      ) : null}
       <AppContextMenu />
       <TooltipLayer />
     </FrontendErrorBoundary>

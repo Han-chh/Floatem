@@ -44,7 +44,9 @@ type ReadOnlyNoteContentProps = {
 };
 
 const NOTE_EDITOR_INPUT_CLASS =
-  "note-editor-input surface-field wrap-anywhere rounded-[20px] px-3 py-3 text-[14px] leading-[1.6] outline-none";
+  "note-editor-input surface-field wrap-anywhere rounded-[20px] px-3 py-3 type-editor-body outline-none";
+const ATTACHED_NOTE_EDITOR_INPUT_CLASS =
+  "note-editor-input note-card-input wrap-anywhere min-h-11 px-2 py-1.5 type-editor-body outline-none";
 
 function renderElement(props: RenderElementProps) {
   return <p {...props.attributes}>{props.children}</p>;
@@ -475,7 +477,7 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
               void handleCut();
             }
           }}
-          className={`${NOTE_EDITOR_INPUT_CLASS} ${attachedToolbar ? "note-editor-input-attached" : ""}`}
+          className={attachedToolbar ? ATTACHED_NOTE_EDITOR_INPUT_CLASS : NOTE_EDITOR_INPUT_CLASS}
           placeholder={t.notes.editorPlaceholder}
           renderElement={renderElement}
           renderLeaf={renderLeaf}
@@ -536,7 +538,7 @@ export function ReadOnlyEditorPreview({ content }: { content: Descendant[] }) {
       />
       <ReadOnlyNoteContent
         content={content}
-        className={`${NOTE_EDITOR_INPUT_CLASS} note-editor-input-attached`}
+        className={ATTACHED_NOTE_EDITOR_INPUT_CLASS}
         placeholder={t.notes.editorPlaceholder}
       />
     </div>

@@ -103,13 +103,13 @@ export async function hideDragPreview() {
   await bridge.hideDragPreview?.();
 }
 
-export async function showFloatingCard(payload: DragPreviewPayload) {
+export async function showFloatingCard(payload: DragPreviewPayload): Promise<boolean> {
   if (!canUseFloatingPayload(payload)) {
-    return;
+    return false;
   }
 
   const bridge = getFloatemBridge() as Partial<FloatemNativeBridge>;
-  await bridge.showFloatingCard?.(payload);
+  return (await bridge.showFloatingCard?.(payload)) === true;
 }
 
 export async function closeFloatingCard(card: FloatingCardReference) {

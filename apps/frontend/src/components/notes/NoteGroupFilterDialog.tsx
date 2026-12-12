@@ -146,9 +146,9 @@ export function NoteGroupFilterDialog({
             role="dialog"
             aria-modal="true"
             aria-label={t.notes.filterDialogTitle}
-            className="paper-panel my-4 flex w-full max-w-[360px] flex-col overflow-hidden rounded-[26px] p-4 shadow-[0_28px_56px_rgba(30,25,21,0.2)]"
+            className="floatem-dialog paper-panel my-4 flex w-full max-w-[360px] flex-col overflow-hidden rounded-[26px] p-4 shadow-[0_28px_56px_rgba(30,25,21,0.2)]"
             style={{ maxHeight: dialogMaxHeight }}
-            initial={{ opacity: 0, scale: 0.96, y: 14 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 8 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}

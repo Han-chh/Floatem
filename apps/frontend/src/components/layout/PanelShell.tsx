@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { floatemBranding } from "@floatem/branding";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -21,6 +21,7 @@ import { InteractiveGuide } from "./InteractiveGuide";
 import { TabBar } from "./TabBar";
 
 type PanelShellProps = {
+  suppressFirstLaunchHelpHint?: boolean;
   activeTab: TabId;
   animationSpeed: AnimationSpeed;
   banner?: ReactNode;
@@ -33,6 +34,7 @@ type PanelShellProps = {
 };
 
 export function PanelShell({
+  suppressFirstLaunchHelpHint = false,
   activeTab,
   animationSpeed,
   banner,
@@ -45,6 +47,7 @@ export function PanelShell({
 }: PanelShellProps) {
   const { t } = useI18n();
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
+  const reduceMotion = useReducedMotion();
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isInteractiveGuideOpen, setIsInteractiveGuideOpen] = useState(false);
   const [hasAcknowledgedHelpEntry, setHasAcknowledgedHelpEntry] = useState(false);
@@ -60,6 +63,7 @@ export function PanelShell({
   const getPanelChromeDelay = (delay: number) => (transitionStyle === "slide" ? 0 : delay);
   const headerToggleLabel = isHeaderCollapsed ? t.app.expandNavigation : t.app.collapseNavigation;
   const isFirstLaunchHelpHintOpen =
+    !suppressFirstLaunchHelpHint &&
     isSettingsLoaded &&
     !hasSeenHelpEntryHint &&
     !hasAcknowledgedHelpEntry &&
@@ -109,13 +113,7 @@ export function PanelShell({
                   className="absolute inset-0 flex min-h-0 flex-col will-change-transform"
                 >
                   <motion.section
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: panelChromeDuration,
-                      delay: getPanelChromeDelay(0.04),
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
+                    initial={false}
                     className="paper-panel floatem-fill-panel relative h-full min-h-0 flex-1 overflow-clip rounded-[32px] p-3"
                   >
                     <div className="theme-inset-surface relative h-full overflow-visible rounded-[26px]">
@@ -135,44 +133,25 @@ export function PanelShell({
                   style={surfaceMotion.contentStyle}
                   className="absolute inset-0 flex min-h-0 flex-col will-change-transform"
                 >
-                  <motion.header
-                    layout
-                    initial={{ opacity: 0, y: -12 }}
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                      marginBottom: isHeaderCollapsed ? 3 : 5,
-                      marginLeft: isHeaderCollapsed ? 8 : 4,
-                      marginRight: isHeaderCollapsed ? 8 : 4,
-                      marginTop: isHeaderCollapsed ? 8 : 4,
-                      paddingBottom: isHeaderCollapsed ? 2 : 4,
-                      paddingTop: isHeaderCollapsed ? 2 : 4,
-                    }}
-                    transition={{
-                      duration: panelChromeDuration,
-                      delay: getPanelChromeDelay(0.03),
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-                    className="paper-panel overflow-hidden rounded-[24px] px-3"
+                  <header
+                    className="paper-panel mx-1 my-1 overflow-hidden rounded-[24px] px-3 py-1"
                   >
                     <div className="space-y-1">
-                      <AnimatePresence initial={false}>
-                        {!isHeaderCollapsed ? (
                           <motion.div
-                            key="expanded-panel-header"
-                            initial={{ height: 0, opacity: 0, y: -8 }}
-                            animate={{ height: "auto", opacity: 1, y: 0 }}
-                            exit={{ height: 0, opacity: 0, y: -8 }}
-                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            initial={false}
+                            animate={{ height: isHeaderCollapsed ? 0 : "auto", opacity: isHeaderCollapsed ? 0 : 1 }}
+                            transition={{ type: "tween", duration: reduceMotion ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
+                            aria-hidden={isHeaderCollapsed}
+                            {...(isHeaderCollapsed ? { inert: "" } : {})}
                             className="overflow-hidden"
                           >
                             <div className="space-y-1">
                               <div className="flex min-w-0 items-center justify-between gap-2.5">
                                 <div className="flex min-w-0 items-baseline gap-2.5">
-                                  <p className="shrink-0 font-display text-[clamp(16px,4.5vw,19px)] font-semibold tracking-normal text-[var(--brown-strong)]">
+                                  <p className="shrink-0 font-display type-brand-title tracking-normal text-[var(--brown-strong)]">
                                     {floatemBranding.displayName}
                                   </p>
-                                  <p className="floatem-slogan min-w-0 truncate text-[clamp(9px,2.5vw,11px)] font-medium tracking-[0.015em] text-[#744a38] opacity-80">
+                                  <p className="floatem-slogan min-w-0 truncate text-[clamp(9px,2.5vw,11px)] font-medium tracking-[0.015em] text-[var(--theme-action-text)] opacity-80">
                                     {floatemBranding.slogan}
                                   </p>
                                 </div>
@@ -222,7 +201,7 @@ export function PanelShell({
                                       data-guide="help-open"
                                       data-tooltip={t.app.help}
                                       data-tooltip-placement="bottom"
-                                      className="paper-icon-button relative z-[1] h-[30px] w-[30px] min-h-0 min-w-0 shrink-0 rounded-[11px] text-[#7A5E39] outline-none focus-visible:outline-none focus-visible:border-[rgba(122,94,57,0.48)]"
+                                      className="paper-icon-button relative z-[1] h-[30px] w-[30px] min-h-0 min-w-0 shrink-0 rounded-[11px] text-[var(--theme-action-text)] outline-none focus-visible:outline-none focus-visible:border-[var(--theme-action-border)]"
                                       whileHover={{ y: -1.5, scale: 1.02 }}
                                       whileTap={{ scale: 0.985 }}
                                       onClick={openHelp}
@@ -251,13 +230,11 @@ export function PanelShell({
                               {banner ? <div>{banner}</div> : null}
                             </div>
                           </motion.div>
-                        ) : null}
-                      </AnimatePresence>
 
                       <div className="flex items-center justify-center pt-0.5">
                         <span
                           aria-hidden="true"
-                          className="h-[3px] flex-1 rounded-full bg-[linear-gradient(90deg,transparent,rgba(255,122,89,0.18),rgba(244,185,66,0.3),rgba(156,126,94,0.12))]"
+                          className="h-[3px] flex-1 rounded-full bg-[linear-gradient(90deg,transparent,var(--theme-ambient-one),var(--theme-action-soft))]"
                         />
                         <motion.button
                           type="button"
@@ -266,18 +243,18 @@ export function PanelShell({
                           data-guide="navigation-fold"
                           data-tooltip={headerToggleLabel}
                           data-tooltip-placement="bottom"
-                          className="group relative mx-3 inline-flex h-[22px] w-[64px] min-h-0 shrink-0 items-center justify-center rounded-[12px] border border-[rgba(156,126,94,0.14)] bg-white/90 text-[var(--brown-strong)] shadow-[0_4px_12px_rgba(61,49,34,0.06),inset_0_1px_0_rgba(255,255,255,0.92)]"
+                          className="group relative mx-3 inline-flex h-[22px] w-[64px] min-h-0 shrink-0 items-center justify-center rounded-[12px] border border-[var(--theme-border)] bg-[var(--theme-field-start)] text-[var(--brown-strong)] shadow-[0_4px_12px_rgba(61,49,34,0.06),inset_0_1px_0_rgba(255,255,255,0.92)]"
                           whileHover={{
                             y: -1,
-                            boxShadow: "0 8px 20px rgba(61,49,34,0.1), inset 0 1px 0 rgba(255,255,255,0.92)",
-                            borderColor: "rgba(156,126,94,0.28)",
+                            boxShadow: "var(--shadow-button)",
+                            borderColor: "var(--theme-action-border)",
                           }}
                           whileTap={{ scale: 0.96 }}
                           onClick={() => setIsHeaderCollapsed((current) => !current)}
                         >
                           <motion.span
                             animate={{ rotate: isHeaderCollapsed ? 180 : 0 }}
-                            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                            transition={{ type: "tween", duration: reduceMotion ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
                             className="inline-flex shrink-0 items-center justify-center"
                             style={{ originX: "50%", originY: "50%" }}
                           >
@@ -286,11 +263,11 @@ export function PanelShell({
                         </motion.button>
                         <span
                           aria-hidden="true"
-                          className="h-[3px] flex-1 rounded-full bg-[linear-gradient(90deg,rgba(156,126,94,0.12),rgba(47,107,255,0.3),rgba(123,92,250,0.18),transparent)]"
+                          className="h-[3px] flex-1 rounded-full bg-[linear-gradient(90deg,var(--theme-action-soft),var(--theme-ambient-two),transparent)]"
                         />
                       </div>
                     </div>
-                  </motion.header>
+                  </header>
 
                   <motion.section
                     initial={{ opacity: 0, y: 10 }}

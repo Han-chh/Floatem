@@ -58,6 +58,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var statusItem: NSStatusItem?
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        classifyInitialOpenEvent()
+    }
+
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
+        // AppKit invokes this while handling the initial open-application event.
+        // At did-finish time currentAppleEvent may already refer to another event.
+        classifyInitialOpenEvent()
+        return false
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Unit tests load the app binary as a host. Do not initialize services or
         // touch the real App Group while XCTest is exercising pure core logic.
@@ -114,24 +125,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return
             }
 
-            Task { @MainActor [weak self] in
-                guard let self else {
-                    return
-                }
-
-                await self.notificationManager.requestAuthorizationOnLaunchIfNeeded(
-                    language: self.currentLanguage
-                )
+            let hasCompletedSetup = (try? self.storage.loadSettings()["hasCompletedFirstRunSetup"] as? Bool) ?? false
+            if hasCompletedSetup {
+                self.isAwaitingInitialHotKeyRegistration = true
+                self.mainWindowController.installSavedHotKey()
             }
-
-            self.isAwaitingInitialHotKeyRegistration = true
-            self.mainWindowController.installSavedHotKey()
             self.mainWindowController.syncSavedTodoReminders()
             // Desktop-pinned cards are application-owned NSPanel instances, so
             // restore them before presenting the main window on every launch.
             self.mainWindowController.restorePinnedDesktopCards()
             // Login-item launches stay in the background. Direct user launches
-            // present on the initial activation, while deep links present only
+            // present without waiting for activation, while deep links present only
             // their requested destination.
             if self.launchContextResolver.shouldShowAtDidFinish(
                 isApplicationActive: NSApp.isActive,
@@ -185,7 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
               event.eventID == kAEOpenApplication else {
             return
         }
-        let launchedAsLoginItem = event.paramDescriptor(forKeyword: keyAELaunchedAsLogInItem) != nil
+        let launchedAsLoginItem = event.paramDescriptor(forKeyword: keyAELaunchedAsLogInItem)?.booleanValue == true
         launchContextResolver.recordInitialOpenEvent(launchedAsLoginItem: launchedAsLoginItem)
     }
 
@@ -359,33 +363,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         default:
             isAwaitingInitialHotKeyRegistration = false
             showMainWindowForUserAction()
-            DispatchQueue.main.async { [weak self] in
-                self?.presentHotKeyRegistrationFailure(state)
-            }
-        }
-    }
-
-    private func presentHotKeyRegistrationFailure(_ state: HotKeyAgentManager.RegistrationState) {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = localization.hotKeyRegistrationFailedTitle
-        let detail = state.message?.trimmingCharacters(in: .whitespacesAndNewlines)
-        alert.informativeText = [localization.hotKeyRegistrationFailedMessage, detail]
-            .compactMap { value in
-                guard let value, !value.isEmpty else { return nil }
-                return value
-            }
-            .joined(separator: "\n\n")
-
-        if state.registration == "approvalRequired" {
-            alert.addButton(withTitle: localization.hotKeyOpenSettings)
-            alert.addButton(withTitle: localization.hotKeyDismiss)
-            if alert.runModal() == .alertFirstButtonReturn {
-                try? mainWindowController.openBackgroundActivitySettings()
-            }
-        } else {
-            alert.addButton(withTitle: localization.hotKeyDismiss)
-            alert.runModal()
+            // The registration state is already sent to the frontend, which
+            // presents the shared themed dialog once its interface is ready.
         }
     }
 

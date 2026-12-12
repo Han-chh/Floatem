@@ -12,8 +12,10 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { hideDragPreview, showDragPreview, showFloatingCard } from "../../hooks/usePlatform";
+import { hideDragPreview, showDragPreview } from "../../hooks/usePlatform";
 import { useDragPointerTracking } from "../../hooks/useDragPointerTracking";
+import { useFloatingCardDrop } from "../../hooks/useFloatingCardDrop";
+import { useLocalDragPreviewVisibility } from "../../hooks/useLocalDragPreviewVisibility";
 import { buildNoteDragPreviewPayload } from "../../lib/dragPreview";
 import { useI18n } from "../../lib/i18n";
 import { canUseFloatingNotes } from "../../lib/platformFeatures";
@@ -43,6 +45,7 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
   const cards = useNotesStore((state) => state.cards);
   const groups = useNotesStore((state) => state.groups);
   const floatingCardIds = useNotesStore((state) => state.floatingCardIds);
+  const { isFloatingDrop, pendingCardIds, floatCard, resetDropAnimation } = useFloatingCardDrop(floatingCardIds);
   const addCard = useNotesStore((state) => state.addCard);
   const moveCard = useNotesStore((state) => state.moveCard);
   const moveCardToIndex = useNotesStore((state) => state.moveCardToIndex);
@@ -50,6 +53,7 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
   const enableParticles = useSettingsStore((state) => state.enableParticles);
   const [removingIds, setRemovingIds] = useState<string[]>([]);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
+  const isLocalDragPreviewVisible = useLocalDragPreviewVisibility("note", activeDragId);
   const [activeDragOverId, setActiveDragOverId] = useState<string | null>(null);
   const [activeDragWidth, setActiveDragWidth] = useState<number | null>(null);
   const [dockInsertionIndex, setDockInsertionIndex] = useState<number | null>(null);
@@ -219,6 +223,7 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
   };
 
   const handleDragStart = (event: DragStartEvent) => {
+    resetDropAnimation();
     const activeId = String(event.active.id);
     setActiveDragId(activeId);
     setActiveDragOverId(null);
@@ -295,7 +300,7 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
 
       if (activeCard && rect && coordinates) {
         resetInteractiveSelectionBeforeFloatingCard();
-        void showFloatingCard(
+        floatCard(
           buildNoteDragPreviewPayload({
             note: activeCard,
             groups,
@@ -304,8 +309,9 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
             coordinates,
           }),
         );
+      } else {
+        void hideDragPreview();
       }
-      void hideDragPreview();
       return;
     }
     if (floatingNotesEnabled) {
@@ -338,7 +344,7 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative flex h-full items-center justify-center rounded-[24px] border border-dashed border-[rgba(213,198,180,0.88)] bg-[rgba(255,255,255,0.34)] px-6 text-center text-[13px] leading-6 text-[var(--muted)]"
+            className="relative flex h-full items-center justify-center rounded-[24px] border border-dashed border-[var(--theme-border)] bg-[var(--theme-inset-start)] px-6 text-center text-[13px] leading-6 text-[var(--muted)]"
           >
             {dockInsertionIndex === 0 ? (
               <div
@@ -380,6 +386,7 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
                         note={card}
                         onDelete={handleDeleteCard}
                         dropPreview={false}
+                        isFloatingOut={pendingCardIds.includes(card.id)}
                         dockInsertionEdge={
                           dockInsertionIndex === 0 && card.id === dockVisibleCards[0]?.id
                             ? "before"
@@ -395,14 +402,12 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
                 </div>
               </div>
             </SortableContext>
-            {typeof document !== "undefined"
+            {!isFloatingDrop && typeof document !== "undefined"
               ? createPortal(
                   <DragOverlay
+                    style={{ visibility: isLocalDragPreviewVisible ? "visible" : "hidden" }}
                     modifiers={[centerOverlayToCursor]}
-                    dropAnimation={{
-                      duration: 180,
-                      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-                    }}
+                    dropAnimation={null}
                   >
                     {activeDragCard ? (
                       <NoteCardPreview note={activeDragCard} width={activeDragWidth ?? undefined} />
@@ -418,12 +423,12 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="paper-card mb-1 flex items-center gap-2 rounded-[20px] px-3 py-1.5"
+        className="paper-card panel-footer mb-1"
       >
-        <span className="status-chip shrink-0" data-tone="coral">
+        <span className="status-chip type-status-bar-label shrink-0" data-tone="coral">
           {t.notes.cards(visibleCards.length)}
         </span>
-        <p className="min-w-0 flex-1 wrap-anywhere text-[12px] font-medium text-[var(--muted)]">
+        <p className="min-w-0 flex-1 wrap-anywhere type-status-bar-label text-[var(--muted)]">
           {t.notes.dragHint}
         </p>
         <motion.button
@@ -435,7 +440,7 @@ export function NotesList({ dockZoneTarget = null }: { dockZoneTarget?: DockZone
           data-tooltip-align="left"
           className={`paper-button relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
             isFilterActive
-              ? "border-[rgba(156,126,94,0.5)] bg-[linear-gradient(180deg,rgba(255,251,246,0.98),rgba(255,240,224,0.95))] text-[var(--brown-strong)] shadow-[0_14px_28px_rgba(156,126,94,0.16)]"
+              ? "border-[var(--theme-action-border)] bg-[linear-gradient(180deg,var(--theme-field-start),var(--theme-field-end))] text-[var(--theme-action-text)] shadow-[var(--shadow-button)]"
               : ""
           }`}
           whileHover={{ y: -2, scale: 1.03 }}

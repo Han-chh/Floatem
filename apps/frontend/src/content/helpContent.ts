@@ -56,7 +56,7 @@ function buildEnglishHelpContent(context: HelpContentContext): HelpDialogContent
     heroBadge: "Quick help",
     interactiveGuide: {
       title: "Try the interactive guide",
-      body: "Practice seven complete workflows in the real app. When you finish or exit, practice items are removed and temporary changes are restored.",
+      body: "Practice with sample cards. Your workspace is restored when you finish or exit.",
       action: "Start interactive guide",
     },
     sections: [
@@ -371,7 +371,7 @@ function buildChineseHelpContent(context: HelpContentContext): HelpDialogContent
     heroBadge: "快速帮助",
     interactiveGuide: {
       title: "体验交互式指引",
-      body: "在真实应用中练习七套完整流程。完成或退出指引后，练习数据会被删除，临时更改也会恢复。",
+      body: "使用示例卡片练习，完成或退出后恢复原有工作区。",
       action: "开始交互式指引",
     },
     sections: [

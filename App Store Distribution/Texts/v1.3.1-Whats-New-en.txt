@@ -1,0 +1,7 @@
+• Press Shift + Space to bring up Floatem. Opening the app from Finder, Spotlight, or the App Store now shows the main window directly.
+• First launch combines notification, login, and language preferences, shows the detected system language, and introduces the default shortcut in a dedicated dialog.
+• Fixed leftover drag previews and improved input and cursor recovery after rapid dragging and focus changes. Dropping or manually pinning a card transfers focus to it.
+• Floating cards fade smoothly after 2.5 seconds without focus and become opaque when focused. Thin, theme-matched borders stay visible while editing.
+• Fixed floating notes not shrinking when collapsed and already-collapsed notes disappearing when dragged out. Added smooth folding and more balanced spacing.
+• Simplified card return and toolbar appearance. Improved navigation folding, settings transitions across all three styles and speeds, and scroll restoration.
+• Simplified application dialogs and color popovers, with a custom language menu that matches Floatem.

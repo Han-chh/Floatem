@@ -325,9 +325,9 @@ export function NoteGroupDialog({ noteId, isOpen, onClose }: NoteGroupDialogProp
               role="dialog"
               aria-modal="true"
               aria-label={t.notes.groupManagerTitle}
-              className="paper-panel relative flex w-full max-w-[480px] flex-col overflow-hidden rounded-[28px] p-5 shadow-[0_30px_60px_rgba(30,25,21,0.2)]"
+              className="floatem-dialog paper-panel relative flex w-full max-w-[480px] flex-col overflow-hidden rounded-[28px] p-5 shadow-[0_30px_60px_rgba(30,25,21,0.2)]"
               style={{ maxHeight: dialogMaxHeight }}
-              initial={{ opacity: 0, scale: 0.96, y: 16 }}
+              initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 10 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
@@ -363,7 +363,7 @@ export function NoteGroupDialog({ noteId, isOpen, onClose }: NoteGroupDialogProp
                 data-testid="note-group-dialog-scroll-region"
                 className="paper-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
               >
-                <div className="flex min-h-[72px] items-center justify-center gap-3 px-3 text-center">
+                <div className="flex min-h-[40px] items-center justify-center gap-3 px-3 text-center">
                   <span
                     className="inline-flex h-3.5 w-3.5 shrink-0 rounded-full border border-white/80 shadow-[0_2px_6px_rgba(0,0,0,0.08)]"
                     style={{ backgroundColor: currentGroup?.color ?? "var(--muted)" }}
@@ -513,13 +513,13 @@ export function NoteGroupDialog({ noteId, isOpen, onClose }: NoteGroupDialogProp
                           ? "up"
                           : "down"
                     }
-                    className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-[rgba(156,126,94,0.2)] bg-[rgba(255,252,248,0.9)] p-2 text-[var(--brown-strong)] shadow-[0_12px_24px_rgba(61,49,34,0.12)]"
+                    className="mt-2 flex shrink-0 justify-end border-t border-[var(--theme-border)] pt-1"
                     initial={{ opacity: 0, x: 8, scale: 0.94 }}
                     animate={{ opacity: 1, x: 0, scale: 1 }}
                     exit={{ opacity: 0, x: 6, scale: 0.96 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                   >
-                    <div className="flex flex-col gap-1">
+                    <div className="flex gap-1">
                       {scrollHintState.canScrollUp ? (
                         <motion.button
                           type="button"
@@ -528,7 +528,7 @@ export function NoteGroupDialog({ noteId, isOpen, onClose }: NoteGroupDialogProp
                           data-tooltip-align="left"
                           data-testid="note-group-dialog-scroll-to-top"
                           data-no-window-drag="true"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[rgba(255,255,255,0.92)] text-[var(--brown-strong)] shadow-[0_8px_16px_rgba(61,49,34,0.08)]"
+                          className="paper-icon-button inline-flex h-7 w-7 items-center justify-center"
                           whileHover={{ y: -1, scale: 1.04 }}
                           whileTap={{ scale: 0.96 }}
                           onClick={(event) => {
@@ -536,12 +536,7 @@ export function NoteGroupDialog({ noteId, isOpen, onClose }: NoteGroupDialogProp
                             handleScrollHintClick("up");
                           }}
                         >
-                          <motion.span
-                            animate={{ y: [0, -2, 0] }}
-                            transition={{ duration: 1.2, ease: "easeInOut", repeat: Number.POSITIVE_INFINITY }}
-                          >
-                            <ChevronUpIcon size={14} />
-                          </motion.span>
+                          <span><ChevronUpIcon size={14} /></span>
                         </motion.button>
                       ) : null}
 
@@ -553,7 +548,7 @@ export function NoteGroupDialog({ noteId, isOpen, onClose }: NoteGroupDialogProp
                           data-tooltip-align="left"
                           data-testid="note-group-dialog-scroll-to-bottom"
                           data-no-window-drag="true"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[rgba(255,255,255,0.92)] text-[var(--brown-strong)] shadow-[0_8px_16px_rgba(61,49,34,0.08)]"
+                          className="paper-icon-button inline-flex h-7 w-7 items-center justify-center"
                           whileHover={{ y: 1, scale: 1.04 }}
                           whileTap={{ scale: 0.96 }}
                           onClick={(event) => {
@@ -561,12 +556,7 @@ export function NoteGroupDialog({ noteId, isOpen, onClose }: NoteGroupDialogProp
                             handleScrollHintClick("down");
                           }}
                         >
-                          <motion.span
-                            animate={{ y: [0, 2, 0] }}
-                            transition={{ duration: 1.2, ease: "easeInOut", repeat: Number.POSITIVE_INFINITY }}
-                          >
-                            <ChevronDownIcon size={14} />
-                          </motion.span>
+                          <span><ChevronDownIcon size={14} /></span>
                         </motion.button>
                       ) : null}
                     </div>
@@ -590,8 +580,8 @@ export function NoteGroupDialog({ noteId, isOpen, onClose }: NoteGroupDialogProp
                   aria-modal="true"
                   aria-label={editorDialogTitle}
                   data-guide="note-group-editor"
-                  className="paper-panel flex w-full max-w-[420px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
-                  initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                  className="floatem-dialog paper-panel flex w-full max-w-[420px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
+                  initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.98, y: 8 }}
                   transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
@@ -731,8 +721,8 @@ export function NoteGroupDialog({ noteId, isOpen, onClose }: NoteGroupDialogProp
                   role="dialog"
                   aria-modal="true"
                   aria-label={t.notes.groupNameRequired}
-                  className="paper-panel flex w-full max-w-[360px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
-                  initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                  className="floatem-dialog paper-panel flex w-full max-w-[360px] flex-col rounded-[24px] p-5 shadow-[0_26px_48px_rgba(30,25,21,0.24)]"
+                  initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.98, y: 8 }}
                   transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}

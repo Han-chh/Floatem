@@ -35,6 +35,14 @@ export function NotebookPenIcon(props: IconProps) {
   );
 }
 
+export function CheckIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="m5 12 4 4L19 6" />
+    </BaseIcon>
+  );
+}
+
 export function CircleCheckBigIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>

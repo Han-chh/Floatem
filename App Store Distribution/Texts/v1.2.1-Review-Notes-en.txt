@@ -1,0 +1,9 @@
+Floatem 1.2.1 (build 72) — App Review Notes
+
+Floatem is a macOS menu-bar app for notes and todos. Open the panel from the menu-bar icon. The default global shortcut is Shift + Space and can be changed in Settings.
+
+1. Create a Note, compare the title and body placeholders, and enter several lines of Chinese and English text.
+2. Apply bold, italic, or underline using the toolbar and reopen the note to see the saved formatting.
+3. Open Todos, enter a task in Quick Add, and compare the input text with the saved task title.
+
+Notes and todos are stored locally. No account is required.

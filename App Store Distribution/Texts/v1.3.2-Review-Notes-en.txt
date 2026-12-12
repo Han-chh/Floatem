@@ -1,0 +1,7 @@
+Floatem 1.3.2 (build 94) requires macOS 14.0 or later. Notes, tasks, and preferences are stored locally. No sign-in or test account is required.
+
+Suggested review steps
+1. Open Floatem in an environment where first-run setup and notification authorization have yet to be completed. Notifications and launch at login are selected by default. Leave notifications selected and click Continue.
+2. Leave the macOS notification prompt unanswered. Floatem should show its shortcut guide and instructions for the prompt. Click Got it, start using Floatem, and confirm that you can access Notes and Todos. To allow notifications later, respond to the macOS prompt or use System Settings → Notifications → Floatem.
+3. Once notifications are allowed, use Send test notification in Floatem settings, or create a task with a future reminder. If permission is unavailable, Floatem shows guidance and retains the saved reminder.
+4. The Release build uses Shift + Space by default to show or hide the main window. The menu-bar icon also opens Floatem. Existing users retain their settings and completed onboarding.
