@@ -232,24 +232,35 @@ describe("ReminderPicker", () => {
     });
   });
 
-  it("warns after saving when notification permission is unavailable", async () => {
+  it("saves the reminder before requesting permission and offers to open notification settings", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-05T12:00:00"));
+    const saveReminder = vi.fn();
     const checkNotificationPermission = vi.fn(async () => ({ allowed: false }));
+    const openNotificationSettings = vi.fn(async () => {});
+    openNotificationSettings.mockRejectedValueOnce(new Error("System Settings unavailable"));
     window.floatemHost = {
       platform: "macos",
       checkNotificationPermission,
+      openNotificationSettings,
     } as unknown as NonNullable<typeof window.floatemHost>;
 
-    render(<ReminderPicker todoTitle="Permission check" reminderAt={null} onChange={vi.fn()} />);
+    render(<ReminderPicker todoTitle="Permission check" reminderAt={null} onChange={saveReminder} />);
     openDialog();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.getByRole("alertdialog", { name: "Notifications are turned off" })).toBeInTheDocument();
+    const warning = screen.getByRole("alertdialog", { name: "Notifications are turned off" });
+    expect(within(warning).getByText(/System Settings → Notifications → Floatem/)).toBeInTheDocument();
     expect(checkNotificationPermission).toHaveBeenCalledWith({ language: "en" });
+    expect(saveReminder.mock.invocationCallOrder[0]).toBeLessThan(checkNotificationPermission.mock.invocationCallOrder[0]);
+
+    await act(async () => fireEvent.click(within(warning).getByRole("button", { name: "Open settings" })));
+    expect(within(warning).getByRole("alert")).toHaveTextContent("Floatem couldn't open System Settings");
+    await act(async () => fireEvent.click(within(warning).getByRole("button", { name: "Open settings" })));
+    expect(openNotificationSettings).toHaveBeenCalledTimes(2);
   });
 
   it("does not expose calendar controls in the reminder dialog", () => {

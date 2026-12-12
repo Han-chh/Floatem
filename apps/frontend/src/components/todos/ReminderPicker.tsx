@@ -200,6 +200,7 @@ export function ReminderPicker({
   const [openMenu, setOpenMenu] = useState<TimeMenu>(null);
   const [validationMessage, setValidationMessage] = useState<string | null>(null);
   const [showPermissionWarning, setShowPermissionWarning] = useState(false);
+  const [notificationSettingsStatus, setNotificationSettingsStatus] = useState<"opening" | "failed" | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const reminderDateKey = todoDateKey ?? formatDateKeyInTimeZone(new Date(), timeZone);
   const todayDateKey = formatDateKeyInTimeZone(new Date(nowMs), timeZone);
@@ -380,6 +381,7 @@ export function ReminderPicker({
     setValidationMessage(null);
     onChange(nextValue);
     setIsOpen(false);
+    setNotificationSettingsStatus(null);
 
     try {
       const checkPermission = getFloatemBridge().checkNotificationPermission;
@@ -389,6 +391,17 @@ export function ReminderPicker({
       setShowPermissionWarning(!permission.allowed && !document.querySelector("[data-guide-dialog]"));
     } catch {
       setShowPermissionWarning(!document.querySelector("[data-guide-dialog]"));
+    }
+  };
+
+  const openNotificationSettings = async () => {
+    setNotificationSettingsStatus("opening");
+    try {
+      await withTimeout(getFloatemBridge().openNotificationSettings(), 8000, t.settings.notificationOpenSettingsFailed);
+      setShowPermissionWarning(false);
+      setNotificationSettingsStatus(null);
+    } catch {
+      setNotificationSettingsStatus("failed");
     }
   };
 
@@ -474,23 +487,27 @@ export function ReminderPicker({
                         handleSave();
                       }}
                     >
-                      <motion.div
-                        className="rounded-[14px] border border-[var(--theme-action-border)] bg-[var(--theme-action-soft)] px-2.5 py-2"
+                      <motion.dl
+                        className="grid grid-cols-2 gap-3 rounded-[14px] border border-[var(--theme-action-border)] bg-[var(--theme-action-soft)] px-2.5 py-2"
                         layout
                       >
-                        <div className="flex items-baseline justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
-                          <span>{t.todos.currentReminder}</span>
-                          <span>{t.todos.scheduledFor}</span>
-                        </div>
-                        <motion.div className="mt-1 grid grid-cols-2 gap-2">
-                          <p className="truncate text-[11px] font-semibold text-[var(--brown-strong)]">
+                        <div className="min-w-0">
+                          <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+                            {t.todos.currentReminder}
+                          </dt>
+                          <dd className="mt-1 wrap-anywhere text-[11px] font-semibold leading-4 tabular-nums text-[var(--brown-strong)]">
                             {currentReminderLabel}
-                          </p>
-                          <p className="truncate text-right font-display text-[15px] font-semibold tracking-[-0.03em] text-[var(--brown-strong)]">
+                          </dd>
+                        </div>
+                        <div className="min-w-0 text-right">
+                          <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+                            {t.todos.scheduledFor}
+                          </dt>
+                          <dd className="mt-1 text-balance wrap-anywhere font-display text-[15px] font-semibold leading-[1.25] tracking-[-0.03em] tabular-nums text-[var(--brown-strong)]">
                             {draftReminderLabel}
-                          </p>
-                        </motion.div>
-                      </motion.div>
+                          </dd>
+                        </div>
+                      </motion.dl>
 
                       <motion.div className="grid grid-cols-2 gap-2" layout>
                         <ReminderTimeSelect
@@ -644,6 +661,11 @@ export function ReminderPicker({
                     <p className="mt-2 text-[12px] leading-5 text-[var(--muted)]">
                       {t.todos.notificationPermissionBody}
                     </p>
+                    {notificationSettingsStatus === "failed" ? (
+                      <p role="alert" className="mt-2 text-[12px] leading-5 text-[var(--muted)]">
+                        {t.settings.notificationOpenSettingsFailed}
+                      </p>
+                    ) : null}
                     <div className="mt-4 flex justify-end gap-2">
                       <button
                         type="button"
@@ -654,11 +676,9 @@ export function ReminderPicker({
                       </button>
                       <button
                         type="button"
-                        className="paper-button rounded-[13px] px-3.5 py-2 text-[12px] font-semibold text-[var(--accent-cobalt)]"
-                        onClick={() => {
-                          void getFloatemBridge().openNotificationSettings();
-                          setShowPermissionWarning(false);
-                        }}
+                        className="paper-button rounded-[13px] px-3.5 py-2 text-[12px] font-semibold text-[var(--accent-cobalt)] disabled:opacity-60"
+                        disabled={notificationSettingsStatus === "opening"}
+                        onClick={() => { void openNotificationSettings(); }}
                       >
                         {t.todos.notificationPermissionOpenSettings}
                       </button>

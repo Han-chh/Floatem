@@ -18,6 +18,7 @@ vi.mock("../../src/lib/nativeBridge", () => ({
 
 describe("first-run setup", () => {
   const checkNotificationPermission = vi.fn(async () => ({ allowed: true }));
+  const openNotificationSettings = vi.fn(async () => {});
   const waitForRecommendation = async () => {
     await waitFor(() => expect(screen.getByRole("combobox")).toHaveTextContent("Automatic (recommended: English)"));
   };
@@ -27,17 +28,17 @@ describe("first-run setup", () => {
   };
   beforeEach(() => {
     vi.clearAllMocks();
-    checkNotificationPermission.mockResolvedValue({ allowed: true });
     vi.mocked(getSystemLanguageInfo).mockResolvedValue({ locale: "en-US", recommendedLanguage: "en" });
     vi.mocked(saveSettings).mockResolvedValue();
-    vi.mocked(getFloatemBridge).mockReturnValue({ checkNotificationPermission } as unknown as ReturnType<typeof getFloatemBridge>);
+    vi.mocked(getFloatemBridge).mockReturnValue({ checkNotificationPermission, openNotificationSettings } as unknown as ReturnType<typeof getFloatemBridge>);
     useSettingsStore.getState().hydrateSettings({ language: "en" });
   });
 
-  it("waits for confirmation, applies the checked defaults, then requires a separate shortcut acknowledgement", async () => {
+  it("sets up launch at login without requesting notifications and shows the shortcut next", async () => {
     const view = render(<FirstRunDialogs />);
-    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
-    screen.getAllByRole("checkbox").forEach((checkbox) => expect(checkbox).toBeChecked());
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getByRole("checkbox", { name: /Open Floatem at login/ })).toBeChecked();
+    expect(screen.queryByText(/Allow reminder notifications/)).not.toBeInTheDocument();
     expect(checkNotificationPermission).not.toHaveBeenCalled();
     expect(saveSettings).not.toHaveBeenCalled();
     expect(await screen.findByText(/en-US/)).toHaveTextContent("English");
@@ -50,7 +51,8 @@ describe("first-run setup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("dialog", { name: "Bring Floatem back anytime" })).toBeInTheDocument();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(checkNotificationPermission).toHaveBeenCalledWith({ language: "en" });
+    expect(checkNotificationPermission).not.toHaveBeenCalled();
+    expect(openNotificationSettings).not.toHaveBeenCalled();
     expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ launchAtLogin: true, hasCompletedFirstRunSetup: true, hasSeenHotkeyHint: false }));
     expect(screen.getByLabelText("Shift + Space")).toBeInTheDocument();
     expect(useSettingsStore.getState().hasSeenHotkeyHint).toBe(false);
@@ -63,38 +65,8 @@ describe("first-run setup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Got it, start using Floatem" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(useSettingsStore.getState().hasSeenHotkeyHint).toBe(true);
-  });
-
-  it("lets users finish while macOS is still waiting for notification permission", async () => {
-    let resolvePermission!: (value: { allowed: boolean }) => void;
-    checkNotificationPermission.mockImplementationOnce(() => new Promise((resolve) => { resolvePermission = resolve; }));
-    render(<FirstRunDialogs />);
-    await waitForRecommendation();
-
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await screen.findByRole("dialog", { name: "Bring Floatem back anytime" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("If macOS shows a Floatem notification prompt");
-    expect(vi.mocked(saveSettings).mock.invocationCallOrder[0]).toBeLessThan(checkNotificationPermission.mock.invocationCallOrder[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Got it, start using Floatem" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(useSettingsStore.getState().hasSeenHotkeyHint).toBe(true);
-
-    await act(async () => resolvePermission({ allowed: false }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(checkNotificationPermission).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    ["declines the prompt", () => Promise.resolve({ allowed: false })],
-    ["fails to request permission", () => Promise.reject(new Error("Notification service unavailable"))],
-  ])("guides users to System Settings when macOS %s", async (_, request) => {
-    checkNotificationPermission.mockImplementationOnce(request);
-    render(<FirstRunDialogs />);
-    await waitForRecommendation();
-
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await screen.findByText(/System Settings → Notifications → Floatem/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Got it, start using Floatem" })).toBeEnabled();
+    expect(checkNotificationPermission).not.toHaveBeenCalled();
+    expect(openNotificationSettings).not.toHaveBeenCalled();
   });
 
   it("offers a retry when saving setup never responds", async () => {
@@ -117,14 +89,15 @@ describe("first-run setup", () => {
     expect(await screen.findByRole("dialog", { name: "Bring Floatem back anytime" })).toBeInTheDocument();
   });
 
-  it("honors unchecked options and keeps the chosen app language", async () => {
+  it("honors the unchecked login option and keeps the chosen app language", async () => {
     useSettingsStore.getState().hydrateSettings({ language: "zh-CN" });
     render(<FirstRunDialogs />);
-    screen.getAllByRole("checkbox").forEach((checkbox) => fireEvent.click(checkbox));
+    fireEvent.click(screen.getByRole("checkbox", { name: /登录时启动 Floatem/ }));
     chooseLanguage("简体中文");
     fireEvent.click(screen.getByRole("button", { name: "继续" }));
     await screen.findByRole("dialog", { name: "随时唤起 Floatem" });
     expect(checkNotificationPermission).not.toHaveBeenCalled();
+    expect(openNotificationSettings).not.toHaveBeenCalled();
     expect(getSystemLanguageInfo).toHaveBeenCalledOnce();
     expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ launchAtLogin: false, language: "zh-CN" }));
   });
@@ -190,7 +163,7 @@ describe("first-run setup", () => {
     chooseLanguage("简体中文");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByRole("dialog", { name: "随时唤起 Floatem" });
-    expect(checkNotificationPermission).toHaveBeenCalledWith({ language: "zh-CN" });
+    expect(checkNotificationPermission).not.toHaveBeenCalled();
     expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ language: "zh-CN" }));
   });
 

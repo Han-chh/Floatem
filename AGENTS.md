@@ -10,4 +10,4 @@ Publishing authorization in the current task takes precedence: local-only tasks 
 
 ## Dialog controls
 
-Use square checkboxes, checked by default, for notification and login permissions in first-run setup. Other dialog choice rows and dropdown options stay unboxed, using a checkmark for selection. Use Floatem-themed custom listboxes with keyboard support instead of native `<select>` controls, so dropdowns match the app’s Note/Todo UI.
+Use a square checkbox, checked by default, for launch at login in first-run setup. Request notification authorization when the user sets a Todo reminder or tests notifications. Other dialog choice rows and dropdown options stay unboxed, using a checkmark for selection. Use Floatem-themed custom listboxes with keyboard support instead of native `<select>` controls, so dropdowns match the app’s Note/Todo UI.

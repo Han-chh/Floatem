@@ -65,10 +65,6 @@ type MessageCatalog = {
   firstRun: {
     title: string;
     body: string;
-    notifications: string;
-    notificationsBody: string;
-    notificationsPending: string;
-    notificationsUnavailable: string;
     login: string;
     loginBody: string;
     language: string;
@@ -498,10 +494,6 @@ const messages: Record<AppLanguage, MessageCatalog> = {
     firstRun: {
       title: "Set up Floatem",
       body: "Choose your starting preferences. You can change them later in Settings.",
-      notifications: "Allow reminder notifications",
-      notificationsBody: "Get notified when a todo is due.",
-      notificationsPending: "If macOS shows a Floatem notification prompt, choose Allow. You can start using Floatem now.",
-      notificationsUnavailable: "You can start using Floatem now. To enable reminders later, go to System Settings → Notifications → Floatem.",
       login: "Open Floatem at login",
       loginBody: "Keep the shortcut ready after signing in.",
       language: "App language",
@@ -510,7 +502,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       detectingLanguage: "Detecting system language…",
       unknownLanguage: "Could not detect the system language",
       automaticLanguage: (language) => `Automatic (recommended: ${language})`,
-      systemNote: "macOS may ask you to confirm notifications, login or background access.",
+      systemNote: "macOS may ask you to confirm launch at login or background access.",
       continue: "Continue",
       applying: "Applying…",
       error: "Setup could not finish. Try again, or turn off the unavailable option.",
@@ -836,7 +828,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       reminderPastTooltip: "Already passed",
       reminderExpiredTooltip: "This reminder has expired",
       notificationPermissionTitle: "Notifications are turned off",
-      notificationPermissionBody: "The reminder was saved. If macOS shows a Floatem notification prompt, choose Allow. You can also enable Floatem in System Settings → Notifications.",
+      notificationPermissionBody: "Your reminder is saved. Choose Allow in the macOS prompt, or go to System Settings → Notifications → Floatem and turn on Allow Notifications.",
       notificationPermissionOpenSettings: "Open settings",
       notSameDay: "Not same day",
       reorder: "Reorder todo",
@@ -931,10 +923,6 @@ const messages: Record<AppLanguage, MessageCatalog> = {
     firstRun: {
       title: "设置 Floatem",
       body: "选择初始偏好，之后随时可在设置中更改。",
-      notifications: "允许提醒通知",
-      notificationsBody: "待办到期时及时收到提醒。",
-      notificationsPending: "如果 macOS 显示 Floatem 的通知授权提示，可选择「允许」。你可以直接开始使用 Floatem。",
-      notificationsUnavailable: "你可以直接开始使用 Floatem。稍后可前往「系统设置 → 通知 → Floatem」开启提醒。",
       login: "登录时启动 Floatem",
       loginBody: "登录 Mac 后即可使用快捷键。",
       language: "界面语言",
@@ -943,7 +931,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       detectingLanguage: "正在侦测系统语言…",
       unknownLanguage: "未能侦测系统语言",
       automaticLanguage: (language) => `自动（推荐：${language}）`,
-      systemNote: "macOS 可能会要求你确认通知、登录启动或后台运行权限。",
+      systemNote: "macOS 可能会要求你确认登录启动或后台运行权限。",
       continue: "继续",
       applying: "正在设置…",
       error: "设置未能完成，请重试，或取消勾选暂时不可用的选项。",
@@ -1272,7 +1260,7 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       reminderPastTooltip: "已过时",
       reminderExpiredTooltip: "该提醒已经过时",
       notificationPermissionTitle: "通知权限未开启",
-      notificationPermissionBody: "提醒已保存。如果 macOS 显示 Floatem 的通知授权提示，请选择「允许」。也可以在「系统设置 → 通知」中开启 Floatem 的通知。",
+      notificationPermissionBody: "提醒已保存。请在 macOS 授权提示中选择「允许」，或前往「系统设置 → 通知 → Floatem」打开「允许通知」。",
       notificationPermissionOpenSettings: "打开系统设置",
       notSameDay: "非当日",
       reorder: "重新排序待办",

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getBackgroundActivityStatus, openBackgroundActivitySettings, saveSettings } from "../../hooks/usePlatform";
 import { useI18n } from "../../lib/i18n";
-import { getFloatemBridge, getSystemLanguageInfo, isNativeFloatemHost, type SystemLanguageInfo } from "../../lib/nativeBridge";
+import { getSystemLanguageInfo, isNativeFloatemHost, type SystemLanguageInfo } from "../../lib/nativeBridge";
 import type { AppLanguage } from "../../lib/models";
 import { withTimeout } from "../../lib/withTimeout";
 import { getPersistedSettingsSnapshot, useSettingsStore } from "../../store/settingsStore";
@@ -14,13 +14,11 @@ export function FirstRunDialogs() {
   const isLoaded = useSettingsStore((state) => state.isLoaded);
   const completed = useSettingsStore((state) => state.hasCompletedFirstRunSetup);
   const seenHotkey = useSettingsStore((state) => state.hasSeenHotkeyHint);
-  const [notifications, setNotifications] = useState(true);
   const [login, setLogin] = useState(true);
   const [languageChoice, setLanguageChoice] = useState<"auto" | AppLanguage>("auto");
   const [languageInfo, setLanguageInfo] = useState<SystemLanguageInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"save" | "background-settings" | null>(null);
-  const [notificationStatus, setNotificationStatus] = useState<"pending" | "unavailable" | null>(null);
   const [needsBackgroundAccess, setNeedsBackgroundAccess] = useState(false);
   const pendingRef = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -104,27 +102,12 @@ export function FirstRunDialogs() {
       };
       await withTimeout(saveSettings(next), 8000, t.firstRun.error);
       useSettingsStore.getState().hydrateSettings(next);
-      if (notifications) {
-        setNotificationStatus("pending");
-        // macOS may leave authorization pending until the user acts on its notification.
-        void requestNotificationPermission(language);
-      }
     } catch (cause) {
       console.error("Floatem could not apply first-run settings.", cause);
       setError("save");
     } finally {
       pendingRef.current = false;
       setBusy(false);
-    }
-  };
-
-  const requestNotificationPermission = async (language: AppLanguage) => {
-    try {
-      const request = getFloatemBridge().checkNotificationPermission?.({ language });
-      const result = request ? await withTimeout(request, 15000, t.firstRun.notificationsUnavailable) : undefined;
-      setNotificationStatus(result?.allowed ? null : "unavailable");
-    } catch {
-      setNotificationStatus("unavailable");
     }
   };
 
@@ -147,10 +130,6 @@ export function FirstRunDialogs() {
   };
 
   if (!isOpen || typeof document === "undefined") return null;
-  const options = [
-    { title: t.firstRun.notifications, body: t.firstRun.notificationsBody, checked: notifications, set: setNotifications },
-    { title: t.firstRun.login, body: t.firstRun.loginBody, checked: login, set: setLogin },
-  ];
   let detectedLanguage = languageInfo ? t.firstRun.unknownLanguage : t.firstRun.detectingLanguage;
   if (languageInfo?.locale) {
     const locale = languageInfo.locale;
@@ -191,15 +170,13 @@ export function FirstRunDialogs() {
           {stage === "setup" ? (
             <>
               <div className="my-3 divide-y divide-[var(--theme-border)] [@media(max-height:460px)]:my-2">
-                {options.map((option) => (
-                  <label key={option.title} className="flex cursor-pointer items-start gap-3 py-2.5 text-[13px] [@media(max-height:460px)]:py-1.5">
-                    <input type="checkbox" checked={option.checked} disabled={busy} onChange={(event) => option.set(event.target.checked)} className="first-run-permission mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      <span className="font-semibold">{option.title}</span>
-                      <span className="mt-0.5 block text-[11px] leading-4 text-[var(--muted)] [@media(max-height:460px)]:hidden">{option.body}</span>
-                    </span>
-                  </label>
-                ))}
+                <label className="flex cursor-pointer items-start gap-3 py-2.5 text-[13px] [@media(max-height:460px)]:py-1.5">
+                  <input type="checkbox" checked={login} disabled={busy} onChange={(event) => setLogin(event.target.checked)} className="first-run-permission mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    <span className="font-semibold">{t.firstRun.login}</span>
+                    <span className="mt-0.5 block text-[11px] leading-4 text-[var(--muted)] [@media(max-height:460px)]:hidden">{t.firstRun.loginBody}</span>
+                  </span>
+                </label>
                 <div className="py-2.5 text-[13px] [@media(max-height:460px)]:py-1.5">
                   <label htmlFor="first-run-language" className="font-semibold">{t.firstRun.language}</label>
                   <div id="first-run-language-details" className="mt-1 text-[11px] leading-4 text-[var(--muted)]">
@@ -242,11 +219,6 @@ export function FirstRunDialogs() {
           )}
           {error ? <p role="alert" className="mt-3 text-[12px] leading-5 text-[rgb(150,68,52)]">{errorMessage}</p> : null}
         </div>
-        {stage === "shortcut" && notificationStatus ? (
-          <p role="status" className="mt-2 shrink-0 text-[11px] leading-4 text-[var(--muted)]">
-            {notificationStatus === "pending" ? t.firstRun.notificationsPending : t.firstRun.notificationsUnavailable}
-          </p>
-        ) : null}
         <button type="button" disabled={busy || waitingForLanguage} className="paper-button paper-button-primary mt-4 w-full shrink-0 rounded-full px-4 py-2.5 text-[13px] font-semibold disabled:opacity-60 [@media(max-height:460px)]:mt-2" onClick={() => { void (stage === "setup" ? apply() : acknowledge()); }}>
           {busy ? t.firstRun.applying : stage === "setup" ? t.firstRun.continue : t.firstRun.done}
         </button>

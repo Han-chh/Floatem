@@ -339,6 +339,9 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole("button", { name: "Set reminder" }).click();
       const dialog = page.getByRole("dialog", { name: "Set todo reminder" });
       await expectWithinViewport(page, dialog);
+      const scheduledTime = dialog.getByText(/^\d{4}\/\d{2}\/\d{2} \d{1,2}:\d{2}$/);
+      await expectWithinViewport(page, scheduledTime);
+      await expectNoSelfOverflow(scheduledTime);
       const dialogBox = await dialog.boundingBox();
       expect(dialogBox).not.toBeNull();
       expect(dialogBox!.height).toBeLessThanOrEqual(viewport.height - 30);

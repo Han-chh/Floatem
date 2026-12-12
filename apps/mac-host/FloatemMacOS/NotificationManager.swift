@@ -75,6 +75,7 @@ enum NotificationManagerError: LocalizedError {
 @MainActor
 final class NotificationManager: NSObject, @preconcurrency UNUserNotificationCenterDelegate {
     private let center: UNUserNotificationCenter
+    private var authorizationRequest: Task<Bool, Error>?
     private let logger = Logger(subsystem: "com.floatem.app", category: "Notifications")
 
     var onReminderResponse: ((String) -> Void)?
@@ -114,36 +115,14 @@ final class NotificationManager: NSObject, @preconcurrency UNUserNotificationCen
         )
     }
 
-    func requestAuthorizationOnLaunchIfNeeded(language: FloatemLanguage) async {
-        do {
-            let snapshot = try await requestAuthorizationIfNeeded(
-                language: language,
-                activateAppIfNeeded: true
-            )
-            logger.info(
-                "Launch-time notification authorization check completed. \(snapshot.logDescription, privacy: .public)"
-            )
-        } catch {
-            logger.error(
-                "Launch-time notification authorization request failed. error=\(error.localizedDescription, privacy: .public)"
-            )
-        }
-    }
-
     func checkAuthorization(language: FloatemLanguage) async throws -> Bool {
-        let snapshot = try await requestAuthorizationIfNeeded(
-            language: language,
-            activateAppIfNeeded: true
-        )
+        let snapshot = try await requestAuthorizationIfNeeded(language: language)
         logger.info("User-requested notification authorization check completed. \(snapshot.logDescription, privacy: .public)")
         return snapshot.allowsUserVisibleNotifications
     }
 
     func scheduleTestNotification(soundEnabled: Bool, language: FloatemLanguage) async throws {
-        let snapshot = try await ensureSchedulingAuthorization(
-            language: language,
-            activateAppIfNeeded: true
-        )
+        let snapshot = try await ensureSchedulingAuthorization(language: language)
 
         let content = UNMutableNotificationContent()
         content.title = language.localization.notificationTestTitle
@@ -183,10 +162,7 @@ final class NotificationManager: NSObject, @preconcurrency UNUserNotificationCen
         soundEnabled: Bool,
         language: FloatemLanguage
     ) async throws {
-        let snapshot = try await ensureSchedulingAuthorization(
-            language: language,
-            activateAppIfNeeded: true
-        )
+        let snapshot = try await ensureSchedulingAuthorization(language: language)
 
         let content = UNMutableNotificationContent()
         content.title = title
@@ -227,9 +203,8 @@ final class NotificationManager: NSObject, @preconcurrency UNUserNotificationCen
     func replaceScheduledTodoReminders(
         with reminders: [TodoReminderDescriptor],
         soundEnabled: Bool,
-        language: FloatemLanguage,
-        requestAuthorizationIfNeeded: Bool
-    ) async throws -> [TodoReminderDescriptor] {
+        language: FloatemLanguage
+    ) async -> [TodoReminderDescriptor] {
         let validReminders = reminders.filter { $0.reminderDate > Date() }
         let existingIdentifiers = await pendingTodoReminderIdentifiers()
 
@@ -242,10 +217,8 @@ final class NotificationManager: NSObject, @preconcurrency UNUserNotificationCen
             return []
         }
 
-        let snapshot = try await ensureSchedulingAuthorization(
-            language: language,
-            activateAppIfNeeded: requestAuthorizationIfNeeded
-        )
+        let snapshot = await currentAuthorizationSnapshot()
+        guard snapshot.allowsUserVisibleNotifications else { return [] }
 
         logger.info(
             "Starting todo reminder sync. targetCount=\(validReminders.count) soundEnabled=\(soundEnabled) \(snapshot.logDescription, privacy: .public)"
@@ -376,10 +349,7 @@ final class NotificationManager: NSObject, @preconcurrency UNUserNotificationCen
         }
     }
 
-    private func requestAuthorizationIfNeeded(
-        language: FloatemLanguage,
-        activateAppIfNeeded: Bool
-    ) async throws -> NotificationAuthorizationSnapshot {
+    private func requestAuthorizationIfNeeded(language: FloatemLanguage) async throws -> NotificationAuthorizationSnapshot {
         var snapshot = await currentAuthorizationSnapshot()
         logger.info("Current notification authorization status. \(snapshot.logDescription, privacy: .public)")
 
@@ -387,13 +357,8 @@ final class NotificationManager: NSObject, @preconcurrency UNUserNotificationCen
             return snapshot
         }
 
-        if activateAppIfNeeded {
-            NSApp.activate(ignoringOtherApps: true)
-        }
-
         do {
-            let granted = try await center.requestAuthorization(options: [.alert, .sound])
-            logger.info("Notification authorization request completed. granted=\(granted)")
+            try await requestSystemNotificationAuthorization()
         } catch {
             logger.error("Notification authorization request failed. error=\(error.localizedDescription, privacy: .public)")
             throw mapSchedulingError(
@@ -409,14 +374,26 @@ final class NotificationManager: NSObject, @preconcurrency UNUserNotificationCen
         return snapshot
     }
 
-    private func ensureSchedulingAuthorization(
-        language: FloatemLanguage,
-        activateAppIfNeeded: Bool
-    ) async throws -> NotificationAuthorizationSnapshot {
-        let snapshot = try await requestAuthorizationIfNeeded(
-            language: language,
-            activateAppIfNeeded: activateAppIfNeeded
-        )
+    private func requestSystemNotificationAuthorization() async throws {
+        // Share one system prompt between explicit permission requests.
+        if let authorizationRequest {
+            _ = try await authorizationRequest.value
+            return
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        logger.info("Requesting macOS notification authorization.")
+        let request = Task { @MainActor [center] in
+            try await center.requestAuthorization(options: [.alert, .sound])
+        }
+        authorizationRequest = request
+        defer { authorizationRequest = nil }
+        let granted = try await request.value
+        logger.info("Notification authorization request completed. granted=\(granted)")
+    }
+
+    private func ensureSchedulingAuthorization(language: FloatemLanguage) async throws -> NotificationAuthorizationSnapshot {
+        let snapshot = try await requestAuthorizationIfNeeded(language: language)
 
         guard snapshot.allowsUserVisibleNotifications else {
             logger.error("Notifications are not allowed for Floatem. \(snapshot.logDescription, privacy: .public)")

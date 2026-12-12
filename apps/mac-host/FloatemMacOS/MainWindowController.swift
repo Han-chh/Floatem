@@ -63,6 +63,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     private var textColorPanelChangeObserver: NSObjectProtocol?
     private var textColorPanelCloseObserver: NSObjectProtocol?
     private var appDidBecomeActiveObserver: NSObjectProtocol?
+    private var needsReminderSyncAfterNotificationSettings = false
     private var activeScreenColorSampler: AnyObject?
     private var dragPreviewTimer: Timer?
     private var dragReleaseMonitor: Any?
@@ -247,7 +248,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         do {
             let todos = try storage.loadTodos()
             let settings = try storage.loadSettings()
-            syncTodoReminderNotifications(todos: todos, settings: settings, requestAuthorizationIfNeeded: false)
+            syncTodoReminderNotifications(todos: todos, settings: settings)
         } catch {
             logger.error("Failed to sync saved todo reminders. error=\(error.localizedDescription, privacy: .public)")
         }
@@ -333,7 +334,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     func saveTodos(_ todos: Any) throws {
         try storage.saveTodos(todos)
         let settings = try storage.loadSettings()
-        syncTodoReminderNotifications(todos: todos, settings: settings, requestAuthorizationIfNeeded: true)
+        syncTodoReminderNotifications(todos: todos, settings: settings)
     }
 
     func saveSettings(_ settings: Any) throws {
@@ -360,7 +361,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         }
         let todos = try storage.loadTodos()
         let savedSettings = try storage.loadSettings()
-        syncTodoReminderNotifications(todos: todos, settings: savedSettings, requestAuthorizationIfNeeded: false)
+        syncTodoReminderNotifications(todos: todos, settings: savedSettings)
     }
 
     func openNotificationSettings() throws {
@@ -379,12 +380,14 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
             }
 
             if workspace.open(url) {
+                needsReminderSyncAfterNotificationSettings = true
                 return
             }
         }
 
         let systemSettingsURL = URL(fileURLWithPath: "/System/Applications/System Settings.app")
         if workspace.open(systemSettingsURL) {
+            needsReminderSyncAfterNotificationSettings = true
             return
         }
 
@@ -397,7 +400,11 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
     }
 
     func checkNotificationPermission(language: FloatemLanguage) async throws -> Bool {
-        try await notificationManager.checkAuthorization(language: language)
+        let allowed = try await notificationManager.checkAuthorization(language: language)
+        if allowed {
+            syncSavedTodoReminders()
+        }
+        return allowed
     }
 
     func sendNotification(id: String?, title: String, body: String, soundEnabled: Bool) async throws {
@@ -1788,8 +1795,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
     private func syncTodoReminderNotifications(
         todos: Any,
-        settings: [String: Any],
-        requestAuthorizationIfNeeded: Bool
+        settings: [String: Any]
     ) {
         Task { @MainActor [weak self] in
             guard let self else {
@@ -1805,20 +1811,14 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
             )
             let reminders = self.reminderDescriptors(from: effectiveTodos, language: language)
 
-            do {
-                let scheduledReminders = try await self.notificationManager.replaceScheduledTodoReminders(
-                    with: reminders,
-                    soundEnabled: soundEnabled,
-                    language: language,
-                    requestAuthorizationIfNeeded: requestAuthorizationIfNeeded
-                )
-
-                self.logger.info(
-                    "Reminder sync completed. scheduledCount=\(scheduledReminders.count) targetCount=\(reminders.count)"
-                )
-            } catch {
-                self.logger.error("Reminder sync failed. error=\(error.localizedDescription, privacy: .public)")
-            }
+            let scheduledReminders = await self.notificationManager.replaceScheduledTodoReminders(
+                with: reminders,
+                soundEnabled: soundEnabled,
+                language: language
+            )
+            self.logger.info(
+                "Reminder sync completed. scheduledCount=\(scheduledReminders.count) targetCount=\(reminders.count)"
+            )
         }
     }
 
@@ -1945,8 +1945,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
                 syncTodoReminderNotifications(
                     todos: updatedTodos,
-                    settings: settings,
-                    requestAuthorizationIfNeeded: false
+                    settings: settings
                 )
             }
         } catch {
@@ -2018,10 +2017,14 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self, self.panel.isVisible else {
-                    return
+                guard let self else { return }
+
+                if self.needsReminderSyncAfterNotificationSettings {
+                    self.needsReminderSyncAfterNotificationSettings = false
+                    self.syncSavedTodoReminders()
                 }
 
+                guard self.panel.isVisible else { return }
                 if self.activeTextColorPanelRequestID != nil, NSColorPanel.shared.isVisible {
                     self.presentTextColorPanel(NSColorPanel.shared, reposition: false)
                     return

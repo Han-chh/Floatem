@@ -1,7 +1,9 @@
-Floatem 1.3.2 (build 94) requires macOS 14.0 or later. Notes, tasks, and preferences are stored locally. No sign-in or test account is required.
+Floatem 1.3.2 (build 95) requires macOS 14.0 or later. Notes, tasks, and preferences are stored locally. No sign-in or test account is required.
 
 Suggested review steps
-1. Open Floatem in an environment where first-run setup and notification authorization have yet to be completed. Notifications and launch at login are selected by default. Leave notifications selected and click Continue.
-2. Leave the macOS notification prompt unanswered. Floatem should show its shortcut guide and instructions for the prompt. Click Got it, start using Floatem, and confirm that you can access Notes and Todos. To allow notifications later, respond to the macOS prompt or use System Settings → Notifications → Floatem.
-3. Once notifications are allowed, use Send test notification in Floatem settings, or create a task with a future reminder. If permission is unavailable, Floatem shows guidance and retains the saved reminder.
-4. The Release build uses Shift + Space by default to show or hide the main window. The menu-bar icon also opens Floatem. Existing users retain their settings and completed onboarding.
+1. On a fresh installation, open Floatem. Setup offers a checked Open Floatem at login option and an app language picker. Click Continue, then Got it, start using Floatem. Setup does not request notification permission.
+2. Create a Todo, open Set todo reminder, choose a future time, and save. If notification permission has not been decided, Floatem saves the reminder and asks macOS to display its authorization prompt. Choose Allow in the prompt.
+3. If notifications were previously denied or turned off, save a reminder. Floatem retains it and offers Open settings. In System Settings → Notifications → Floatem, turn on Allow Notifications. Returning to Floatem reschedules future reminders. You can also send a test notification from Floatem Settings → Notifications.
+4. Reopen the reminder dialog in a narrow window. Current reminder and Scheduled for show the complete date and time and can wrap to fit.
+
+The Release build uses Shift + Space by default to show or hide the main window. The menu-bar icon also opens Floatem.
