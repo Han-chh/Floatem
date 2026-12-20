@@ -1,14 +1,15 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type UIEventHandler } from "react";
 import { formatCompactEditedLabel, useI18n } from "../../lib/i18n";
 import { resolveNoteAccentColor, resolveNoteGroup, type NoteCard as NoteCardModel } from "../../lib/models";
 import { syncTextareaHeight } from "../../lib/resizeTextarea";
 import { isPrimaryShortcut } from "../../lib/isPrimaryShortcut";
 import { readPlainTextFromClipboard, writePlainTextToClipboard } from "../../lib/plainTextClipboard";
 import { useNotesStore } from "../../store/notesStore";
-import { ChevronsUpDownIcon, PushPinIcon, Trash2Icon, XIcon } from "../icons/AppIcons";
+import { ChevronsUpDownIcon, EditorHeightIcon, PushPinIcon, Trash2Icon, XIcon } from "../icons/AppIcons";
+import { FloatingCardSizeButton, type FloatingCardSizeControl } from "../floating-note/FloatingCardSizeButton";
 import { Editor, ReadOnlyEditorPreview } from "./Editor";
 import { NoteGroupDialog } from "./NoteGroupDialog";
 
@@ -29,7 +30,7 @@ type NoteCardBodyProps = {
   onDelete?: (target: DOMRect) => void;
   onOpenGroupDialog?: () => void;
   onToggleCollapsed?: () => void;
-  onUpdateTitle?: (value: string, element: HTMLTextAreaElement) => void;
+  onUpdateTitle?: (value: string) => void;
   onUpdateContent?: (value: NoteCardModel["content"]) => void;
   titleRef?: Ref<HTMLTextAreaElement>;
   instantToolbar?: boolean;
@@ -40,6 +41,10 @@ type NoteCardBodyProps = {
   desktopPinned?: boolean;
   onToggleDesktopPinned?: () => void;
   floatingLayout?: boolean;
+  sizeControl?: FloatingCardSizeControl;
+  onHeightLimitChange?: (height: number | null) => void;
+  scrollGuideContent?: NoteCardModel["content"];
+  onGuideScroll?: UIEventHandler<HTMLDivElement>;
 };
 
 function colorWithAlpha(color: string, alpha: string) {
@@ -66,7 +71,7 @@ const FLOATING_NOTE_EDIT_TARGET_SELECTOR =
   'button,input,textarea,select,[contenteditable="true"],[role="textbox"],[data-floating-note-edit-region="true"]';
 
 function isFloatingNoteEditTarget(target: EventTarget | null) {
-  return target instanceof HTMLElement && Boolean(target.closest(FLOATING_NOTE_EDIT_TARGET_SELECTOR));
+  return target instanceof Element && Boolean(target.closest(FLOATING_NOTE_EDIT_TARGET_SELECTOR));
 }
 
 function NoteCardBody({
@@ -89,11 +94,53 @@ function NoteCardBody({
   desktopPinned = false,
   onToggleDesktopPinned,
   floatingLayout = false,
+  onHeightLimitChange,
+  sizeControl,
+  scrollGuideContent,
+  onGuideScroll,
 }: NoteCardBodyProps) {
   const { t } = useI18n();
   const reduceMotion = useReducedMotion();
   const isInteractive = !preview;
   const isDockAction = actionVariant === "dock";
+  const headerRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const isScrollPractice = Boolean(scrollGuideContent);
+  const isEditorExtended = !isScrollPractice && Boolean(note.extendedEditor);
+  const toggleExtendedEditor = useNotesStore((state) => state.toggleExtendedEditor);
+  const editorHeightLabel = isEditorExtended ? t.notes.useScrollingEditor : t.notes.useExtendedEditor;
+
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    const body = bodyRef.current;
+    if (!header || !body || note.collapsed) return;
+    const toolbar = body.querySelector<HTMLElement>('[data-action="note-rich-toolbar"]');
+
+    const updateEditorHeight = () => {
+      if (header.offsetWidth === 0) return;
+      const controlsHeight = header.offsetHeight + (toolbar?.offsetHeight ?? 0);
+      const editorMaxHeight = Math.max(44, controlsHeight * 2);
+      body.style.setProperty("--note-editor-max-height", `${editorMaxHeight}px`);
+      const card = header.parentElement;
+      const cardStyle = card ? getComputedStyle(card) : null;
+      const borderHeight = cardStyle
+        ? (parseFloat(cardStyle.borderTopWidth) || 0) + (parseFloat(cardStyle.borderBottomWidth) || 0)
+        : 0;
+      onHeightLimitChange?.(isEditorExtended ? null : controlsHeight + editorMaxHeight + borderHeight);
+      body.style.setProperty(
+        "--note-editor-min-height",
+        `calc(var(--note-card-requested-height, 0px) - ${controlsHeight + borderHeight}px - var(--note-body-bottom-inset, 12px))`,
+      );
+    };
+
+    updateEditorHeight();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateEditorHeight);
+    observer.observe(header);
+    if (toolbar) observer.observe(toolbar);
+    return () => observer.disconnect();
+  }, [isEditorExtended, isScrollPractice, note.collapsed, onHeightLimitChange]);
+
   const titleHistory = useRef<{ current: string; undo: string[]; redo: string[] }>({
     current: note.title, undo: [], redo: [],
   });
@@ -104,7 +151,7 @@ function NoteCardBody({
     }
   }, [note.id, note.title]);
 
-  const updateTitle = (value: string, element: HTMLTextAreaElement) => {
+  const updateTitle = (value: string) => {
     const history = titleHistory.current;
     if (value !== history.current) {
       history.undo.push(history.current);
@@ -112,7 +159,7 @@ function NoteCardBody({
       history.current = value;
       history.redo = [];
     }
-    onUpdateTitle?.(value, element);
+    onUpdateTitle?.(value);
   };
 
   const handleTitleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -132,10 +179,9 @@ function NoteCardBody({
       if (start === end) return;
       void writePlainTextToClipboard(original.slice(start, end)).then((copied) => {
         if (!copied || !element.isConnected || element.value !== original) return;
-        updateTitle(original.slice(0, start) + original.slice(end), element);
+        updateTitle(original.slice(0, start) + original.slice(end));
         requestAnimationFrame(() => {
           if (document.activeElement === element) element.setSelectionRange(start, start);
-          syncTextareaHeight(element);
         });
       });
     } else if (isPrimaryShortcut(event, "v")) {
@@ -145,10 +191,9 @@ function NoteCardBody({
       const original = element.value;
       void readPlainTextFromClipboard().then((text) => {
         if (!text || !element.isConnected || document.activeElement !== element || element.value !== original) return;
-        updateTitle(original.slice(0, start) + text + original.slice(end), element);
+        updateTitle(original.slice(0, start) + text + original.slice(end));
         requestAnimationFrame(() => {
           if (document.activeElement === element) element.setSelectionRange(start + text.length, start + text.length);
-          syncTextareaHeight(element);
         });
       });
     } else if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "z") {
@@ -160,10 +205,9 @@ function NoteCardBody({
       if (value === undefined) return;
       destination.push(history.current);
       history.current = value;
-      onUpdateTitle?.(value, element);
+      onUpdateTitle?.(value);
       requestAnimationFrame(() => {
         if (document.activeElement === element) element.setSelectionRange(value.length, value.length);
-        syncTextareaHeight(element);
       });
     }
   };
@@ -182,7 +226,7 @@ function NoteCardBody({
         <div className="pointer-events-none absolute inset-[3px] rounded-[25px] border-2 border-[rgba(31,168,122,0.82)] bg-[rgba(31,168,122,0.05)] shadow-[0_0_0_4px_rgba(31,168,122,0.14)]" />
       ) : null}
 
-      <div className={`note-card-header relative px-3 pt-2.5 ${note.collapsed ? "pb-3" : "pb-1"} ${isDraggingPlaceholder ? "opacity-0" : ""}`}>
+      <div ref={headerRef} className={`note-card-header relative px-3 pt-2.5 ${note.collapsed ? "pb-3" : "pb-1"} ${isDraggingPlaceholder ? "opacity-0" : ""}`}>
         <div className="note-card-header-grid">
           <div className="note-card-title-row">
             <div className="note-card-title-block" data-floating-note-edit-region="true">
@@ -198,9 +242,8 @@ function NoteCardBody({
                   data-action="note-title"
                   rows={1}
                   value={note.title}
-                  onChange={(event) => updateTitle(event.currentTarget.value, event.currentTarget)}
+                  onChange={(event) => updateTitle(event.currentTarget.value)}
                   onKeyDown={handleTitleKeyDown}
-                  onInput={(event) => syncTextareaHeight(event.currentTarget)}
                   onPointerDown={(event) => event.stopPropagation()}
                   placeholder={t.notes.untitled}
                   className="note-title-input note-title-field textarea-reset wrap-anywhere min-h-8 w-full px-2 py-1.5 type-note-title tracking-[-0.01em] text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
@@ -232,6 +275,24 @@ function NoteCardBody({
             </div>
 
             <div className={`note-card-actions ${floatingLayout ? "note-card-actions--floating" : ""}`}>
+              {isInteractive && !note.collapsed && (
+                <button
+                  type="button"
+                  data-action="note-editor-height"
+                  data-tooltip={editorHeightLabel}
+                  aria-label={t.notes.extendedEditor}
+                  aria-pressed={isEditorExtended}
+                  className="note-card-action-button card-control rounded-[6px]"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onClick={() => toggleExtendedEditor(note.id)}
+                >
+                  <EditorHeightIcon extended={isEditorExtended} size={14} />
+                </button>
+              )}
+              {sizeControl && <FloatingCardSizeButton {...sizeControl} />}
               {onToggleDesktopPinned ? (
                 <motion.button
                   type="button"
@@ -303,16 +364,20 @@ function NoteCardBody({
           className={`relative ${isDraggingPlaceholder ? "opacity-0" : ""}`}
           data-floating-note-edit-region="true"
         >
-          <div className="px-3 pb-3">
+          <div ref={bodyRef} className="note-card-body" data-extended-editor={isEditorExtended || undefined}>
           {preview ? (
             <ReadOnlyEditorPreview key={`${note.id}:${note.updatedAt}`} content={note.content} />
           ) : (
             <Editor
-              content={note.content}
+              key={isScrollPractice ? "scroll-guide" : undefined}
+              content={scrollGuideContent ?? note.content}
+              onScroll={onGuideScroll}
               attachedToolbar
               instantToolbar={instantToolbar}
               noteId={note.id}
-              onChange={(value) => onUpdateContent?.(value)}
+              onChange={(value) => {
+                if (!isScrollPractice) onUpdateContent?.(value);
+              }}
             />
           )}
           </div>
@@ -370,17 +435,27 @@ export function FloatingNoteCard({
   width,
   onBeginDrag,
   onDock,
+  onContentEdited,
+  onHeightLimitChange,
   desktopPinned = false,
   onToggleDesktopPinned,
+  sizeControl,
+  scrollGuideContent,
+  onGuideScroll,
   minHeight,
 }: {
   note: NoteCardModel;
   width?: number;
   onBeginDrag: () => void;
   onDock: () => void;
+  onContentEdited?: () => void;
+  onHeightLimitChange?: (height: number | null) => void;
   desktopPinned?: boolean;
   onToggleDesktopPinned?: () => void;
   minHeight?: number;
+  sizeControl?: FloatingCardSizeControl;
+  scrollGuideContent?: NoteCardModel["content"];
+  onGuideScroll?: UIEventHandler<HTMLDivElement>;
 }) {
   const { language, t } = useI18n();
   const groups = useNotesStore((state) => state.groups);
@@ -396,11 +471,11 @@ export function FloatingNoteCard({
   const hasAssignedGroup = Boolean(assignedGroup);
   const groupLabel = assignedGroup?.name ?? t.notes.noGroup;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (titleRef.current) {
       syncTextareaHeight(titleRef.current);
     }
-  }, [note.id, note.title]);
+  }, [note.id, note.title, width]);
 
   return (
     <>
@@ -419,7 +494,8 @@ export function FloatingNoteCard({
           borderColor: hasAssignedGroup ? colorWithAlpha(accentColor, "40") : undefined,
           width: width ?? undefined,
           minHeight,
-        }}
+          "--note-card-requested-height": `${minHeight ?? 0}px`,
+        } as CSSProperties}
         onPointerDownCapture={(event) => {
           if (event.button !== 0) {
             return;
@@ -445,17 +521,24 @@ export function FloatingNoteCard({
           onDelete={onDock}
           onOpenGroupDialog={() => setIsGroupDialogOpen(true)}
           onToggleCollapsed={() => toggleCollapsed(note.id)}
-          onUpdateTitle={(value, element) => {
-            syncTextareaHeight(element);
+          onUpdateTitle={(value) => {
             updateCardTitle(note.id, value);
+            onContentEdited?.();
           }}
-          onUpdateContent={(value) => updateCardContent(note.id, value)}
+          onUpdateContent={(value) => {
+            updateCardContent(note.id, value);
+            onContentEdited?.();
+          }}
           instantToolbar
           titleRef={titleRef}
           actionVariant="dock"
           desktopPinned={desktopPinned}
           onToggleDesktopPinned={onToggleDesktopPinned}
+          sizeControl={sizeControl}
+          scrollGuideContent={scrollGuideContent}
+          onGuideScroll={onGuideScroll}
           floatingLayout
+          onHeightLimitChange={onHeightLimitChange}
         />
       </motion.article>
 
@@ -489,7 +572,7 @@ export function NoteCard({
     setNodeRef(node);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (titleRef.current) {
       syncTextareaHeight(titleRef.current);
     }
@@ -552,10 +635,7 @@ export function NoteCard({
           onDelete={(target) => onDelete(note.id, cardRef.current?.getBoundingClientRect() ?? target)}
           onOpenGroupDialog={() => setIsGroupDialogOpen(true)}
           onToggleCollapsed={() => toggleCollapsed(note.id)}
-          onUpdateTitle={(value, element) => {
-            syncTextareaHeight(element);
-            updateCardTitle(note.id, value);
-          }}
+          onUpdateTitle={(value) => updateCardTitle(note.id, value)}
           onUpdateContent={(value) => updateCardContent(note.id, value)}
           titleRef={titleRef}
           instantToolbar

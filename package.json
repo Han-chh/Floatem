@@ -1,8 +1,8 @@
 {
   "name": "floatem",
   "private": true,
-  "version": "1.3.2",
-  "buildNumber": 95,
+  "version": "1.4.0",
+  "buildNumber": 103,
   "type": "module",
   "scripts": {
     "dev": "pnpm frontend:dev",

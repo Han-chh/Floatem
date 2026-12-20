@@ -1,6 +1,7 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { Node as SlateNode } from "slate";
 import {
   clearFloatingCardGuides,
   closeFloatingCard,
@@ -9,6 +10,8 @@ import {
 import { useI18n } from "../../lib/i18n";
 import {
   subscribeToFloatingCardsState,
+  FLOATING_CARD_GUIDE_COMPLETED_EVENT,
+  type FloatingCardGuideCompletion,
   type FloatingCardGuideState,
 } from "../../lib/nativeBridge";
 import type { TabId } from "../../lib/models";
@@ -59,6 +62,8 @@ type GuideStepId =
   | "note-toolbar-overview"
   | "note-toolbar-collapse"
   | "note-toolbar-expand"
+  | "note-editor-extend"
+  | "note-editor-scroll"
   | "note-add-second"
   | "note-reorder"
   | "note-group-open"
@@ -88,6 +93,8 @@ type GuideStepId =
   | "note-pin"
   | "note-unpin"
   | "note-resize"
+  | "note-compact"
+  | "note-scroll"
   | "note-close-return"
   | "note-float-again"
   | "note-drag-return"
@@ -121,6 +128,7 @@ type GuideStepId =
   | "todo-filter-close"
   | "todo-float"
   | "todo-resize"
+  | "todo-compact"
   | "todo-drag-return"
   | "todo-complete"
   | "todo-restore"
@@ -274,13 +282,15 @@ export function InteractiveGuide({
 
       stepItem("note-add", 1, "新建第一张便签", "Create the first note", "点击新增便签", "Click Add note", () => queryTarget('[data-guide="note-add"]')),
       stepItem("note-title", 1, "填写标题", "Add a title", "直接输入便签标题", "Type a note title", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-title"]`) : null, { advanceOn: "input" }),
-      stepItem("note-body", 1, "输入富文本内容", "Write rich text", "在正文输入一行内容；这里支持富文本格式", "Type a line in the body; this editor supports rich text", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-rich-editor"]`) : null, { advanceOn: "input" }),
+      stepItem("note-body", 1, "输入富文本内容", "Write rich text", "在正文输入一行内容；这里支持富文本格式", "Type a line in the body; this editor supports rich text", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-rich-editor"]`) : null),
       stepItem("note-toolbar-overview", 1, "这是富文本工具栏", "This is the rich-text toolbar", "高亮区域包含粗体、斜体、下划线、文字颜色、剪切、复制、粘贴和撤销重做；请查看 5 秒，无需点击", "The highlighted toolbar contains bold, italic, underline, text color, clipboard, undo, and redo; review it for five seconds—no click needed", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-rich-toolbar"]`) : null, { autoAdvanceMs: 5_000 }),
-      stepItem("note-toolbar-collapse", 1, "折叠编辑工具栏", "Collapse the editor toolbar", "点击工具栏末端箭头，把编辑区收成紧凑模式", "Click the arrow at the end of the toolbar for a compact editor", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-toolbar-toggle"]`) : null, { advanceOn: "pointerdown" }),
+      stepItem("note-toolbar-collapse", 1, "折叠编辑工具栏", "Collapse the editor toolbar", "点击工具栏最右侧的箭头折叠格式按钮", "Click the arrow at the right end of the toolbar to hide the formatting controls", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-toolbar-toggle"]`) : null, { advanceOn: "pointerdown" }),
       stepItem("note-toolbar-expand", 1, "展开编辑工具栏", "Expand the editor toolbar", "再次点击箭头即可恢复全部工具", "Click the arrow again to restore every tool", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-toolbar-toggle"]`) : null, { advanceOn: "pointerdown" }),
+      stepItem("note-editor-extend", 1, "切换到加长文本框", "Extend the note editor", "点击高亮的加长文本框按钮。正文会随内容增高，可滚动便签列表查看长文。", "Click the highlighted Extended editor button. The editor grows with the note. Scroll the Notes list to read it.", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-editor-height"]`) : null),
+      stepItem("note-editor-scroll", 1, "恢复滚动文本框", "Return to the scrolling editor", "再点同一个按钮。正文达到高度上限后，在框内上下滚动。", "Click the same button again. Once the editor reaches its height limit, scroll inside it.", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-editor-height"]`) : null),
       stepItem("note-add-second", 1, "再建一张便签", "Create another note", "点击新增便签，为换序准备第二张卡片", "Click Add note to prepare a second card for reordering", () => queryTarget('[data-guide="note-add"]')),
       stepItem("note-reorder", 1, "交换便签位置", "Reorder note cards", "按住高亮便签的空白区域，沿着虚线卡片的轨迹拖到闪动插入线", "Drag the highlighted card by a blank area along the dashed-card path to the pulsing insertion line", () => secondaryNoteId ? queryTarget(`[data-note-card-id="${cssValue(secondaryNoteId)}"]`) : null),
-      stepItem("note-group-open", 1, "打开便签分组", "Open note groups", "点击第一张便签的分组标签", "Click the group label on the first note", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-group"]`) : null),
+      stepItem("note-group-open", 1, "打开便签分组", "Open note groups", "点击高亮的分组标签", "Click the highlighted group label", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"] [data-action="note-group"]`) : null),
       stepItem("note-group-add", 1, "新增分组", "Add a group", "点击新增分组", "Click Add group", () => queryTarget('[data-guide="note-group-add"]')),
       stepItem("note-group-name", 1, "命名分组", "Name the group", "输入一个分组名称", "Enter a group name", () => queryTarget('[data-guide="note-group-name"]'), { advanceOn: "input" }),
       stepItem("note-group-color", 1, "打开分组调色板", "Open the group palette", "点击调色板，查看便签分组的颜色选项", "Open the palette to explore note-group colors", () => queryTarget('[data-guide="note-group-color"]')),
@@ -307,7 +317,9 @@ export function InteractiveGuide({
       stepItem("note-float", 2, "创建便签悬浮卡片", "Create a floating note", "把高亮便签拖出主窗口后松开", "Drag the highlighted note outside the main window", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"]`) : null),
       stepItem("note-pin", 2, "固定到桌面", "Pin it to the desktop", "点击悬浮卡片上的图钉，将它放到桌面", "Click the pin on the floating card to place it on your desktop", () => null),
       stepItem("note-unpin", 2, "普通悬浮与桌面置顶", "Floating vs. desktop-pinned", "普通悬浮便签显示在当前工作空间的窗口上方；桌面置顶便签像固定在桌面的卡片，不会覆盖其他全屏空间，重新登录后还可自动恢复。阅读后再次点击图钉，恢复普通悬浮。", "A floating note stays above windows in the current workspace. A desktop-pinned note stays with the desktop, does not cover other full-screen spaces, and can return after sign-in. When you are ready, click the pin again to return to normal floating mode.", () => null),
-      stepItem("note-resize", 2, "调整便签悬浮大小", "Resize the floating note", "拖动悬浮卡片右下角即可放大或缩小；请实际试一试", "Drag the floating card's bottom-right corner to make it larger or smaller", () => null, { autoAdvanceMs: 5_000 }),
+      stepItem("note-resize", 2, "调整便签悬浮大小", "Resize the floating note", "拖动悬浮卡片右下角即可放大或缩小", "Drag the floating card's bottom-right corner to make it larger or smaller", () => null),
+      stepItem("note-compact", 2, "一键缩小便签", "Make the note smaller", "点击高亮按钮，把便签收成浮动小按钮，再点小按钮恢复", "Click the highlighted button to turn the note into a small floating button. Click it again to restore the note.", () => null),
+      stepItem("note-scroll", 2, "在正文内滚动", "Scroll inside the note", "主窗口和悬浮便签都支持长文滚动。展开便签，在正文内滚动阅读示例", "Long notes scroll in both windows. Unfold the note and scroll inside the sample text.", () => null),
       stepItem("note-close-return", 2, "用关闭键收回", "Return it with Close", "点击悬浮卡片上的 ×，卡片会回到应用内部", "Click × on the floating card to return it to the app", () => null),
       stepItem("note-float-again", 2, "再次创建悬浮卡片", "Float it again", "再次把便签拖出主窗口", "Drag the note outside the main window again", () => noteId ? queryTarget(`[data-note-card-id="${cssValue(noteId)}"]`) : null),
       stepItem("note-drag-return", 2, "拖回应用内部", "Drag it back into the app", "按住悬浮卡片，将它拖入主窗口的便签列表；绿色插入线会显示落点", "Drag the floating card into the main note list; the green insertion line shows its destination", () => null),
@@ -343,7 +355,8 @@ export function InteractiveGuide({
       stepItem("todo-filter-brief", 5, "Todo 同样支持分组筛选", "Todos support group filters too", "点击筛选按钮。这里与便签一致：选择需要显示的分组并保存即可", "Open filters. This works like notes: choose which groups to show, then save", () => queryTarget('[data-guide="todo-filter-open"]')),
       stepItem("todo-filter-close", 5, "返回 Todo 列表", "Return to Todos", "Todo 筛选功能在此简要带过，点击关闭继续", "That is the todo filter flow in brief; click Close to continue", () => queryTarget('[data-guide="todo-filter-close"]')),
       stepItem("todo-float", 5, "创建待办悬浮卡片", "Create a floating todo", "把高亮待办拖出主窗口；Todo 也支持悬浮和桌面固定", "Drag the highlighted todo outside the window; todos also support floating and desktop pinning", () => todoId ? queryTarget(`[data-todo-item-id="${cssValue(todoId)}"]`) : null),
-      stepItem("todo-resize", 5, "调整待办悬浮大小", "Resize the floating todo", "拖动悬浮待办右下角，体验放大和缩小", "Drag the floating todo's bottom-right corner to resize it", () => null, { autoAdvanceMs: 5_000 }),
+      stepItem("todo-resize", 5, "调整待办悬浮大小", "Resize the floating todo", "拖动悬浮待办右下角，体验放大和缩小", "Drag the floating todo's bottom-right corner to resize it", () => null),
+      stepItem("todo-compact", 5, "一键缩小待办", "Make the todo smaller", "点击高亮按钮，把待办收成浮动小按钮，再点小按钮恢复", "Click the highlighted button to turn the todo into a small floating button. Click it again to restore the todo.", () => null),
       stepItem("todo-drag-return", 5, "拖回 Todo 列表", "Drag it back to Todos", "把悬浮待办拖回主窗口，插入线会帮助你选择排列位置", "Drag the floating todo back; the insertion line helps choose its position", () => null),
       stepItem("todo-complete", 5, "完成待办", "Complete the todo", "点击待办完成圆圈", "Click the completion circle", () => todoId ? queryTarget(`[data-todo-item-id="${cssValue(todoId)}"] [data-action="todo-completion"]`) : null),
       stepItem("todo-restore", 5, "恢复待办", "Restore the todo", "再次点击完成圆圈", "Click the completion circle again", () => todoId ? queryTarget(`[data-todo-item-id="${cssValue(todoId)}"] [data-action="todo-completion"]`) : null),
@@ -462,11 +475,11 @@ export function InteractiveGuide({
     currentChapterSteps.findIndex((item) => item.id === currentStep?.id) + 1;
   const isFloatingCardWindowStep =
     ((noteId !== null && floatingCardIds.includes(noteId)) &&
-      ["note-pin", "note-unpin", "note-resize", "note-close-return", "note-drag-return"].includes(
+      ["note-pin", "note-unpin", "note-resize", "note-compact", "note-scroll", "note-close-return", "note-drag-return"].includes(
         currentStep?.id,
       )) ||
     ((todoId !== null && floatingTodoIds.includes(todoId)) &&
-      ["todo-resize", "todo-drag-return"].includes(currentStep?.id));
+      ["todo-resize", "todo-compact", "todo-drag-return"].includes(currentStep?.id));
 
   useEffect(() => {
     if (!isOpen || runtimeRef.current) {
@@ -525,6 +538,12 @@ export function InteractiveGuide({
       const created = cards.find((card) => !runtime.noteIds.includes(card.id));
       if (created) {
         runtime.noteId = created.id;
+        setStep((value) => value + 1);
+      }
+    }
+    if (currentStep.id === "note-body") {
+      const practiceNote = cards.find((card) => card.id === runtime.noteId);
+      if (practiceNote?.content.some((node) => SlateNode.string(node).trim())) {
         setStep((value) => value + 1);
       }
     }
@@ -674,8 +693,34 @@ export function InteractiveGuide({
   }, [currentStep, floatingTodoIds, isOpen, todoId]);
 
   useEffect(() => {
+    if (!isOpen || !currentStep) return;
+
+    const onComplete = (event: Event) => {
+      const { id, kind, phase } = (event as CustomEvent<FloatingCardGuideCompletion>).detail;
+      if (id === (kind === "note" ? noteId : todoId) && currentStep.id === `${kind}-${phase}`) {
+        setStep((value) => value === step ? value + 1 : value);
+      }
+    };
+    window.addEventListener(FLOATING_CARD_GUIDE_COMPLETED_EVENT, onComplete);
+    return () => window.removeEventListener(FLOATING_CARD_GUIDE_COMPLETED_EVENT, onComplete);
+  }, [currentStep, isOpen, noteId, step, todoId]);
+
+  useEffect(() => {
+    const practiceKind: "note" | "todo" = currentStep?.id === "todo-compact" ? "todo" : "note";
+    const practiceId = practiceKind === "todo" ? todoId : noteId;
     const floatingGuide =
-      (currentStep?.id === "note-float" || currentStep?.id === "note-pin") && noteId
+      practiceId && ["note-compact", "todo-compact", "note-scroll"].includes(currentStep?.id)
+        ? {
+            card: { kind: practiceKind, id: practiceId },
+            guide: {
+              phase: currentStep.id === "note-scroll" ? "scroll" : "compact",
+              title: currentStep.title,
+              instruction: currentStep.id === "note-scroll"
+                ? copy("在正文内向下滚动，查看更多内容。", "Scroll down inside the editor to read more.")
+                : copy("点击高亮按钮，再点浮动小按钮恢复。", "Click to shrink. Click the floating button to restore."),
+            } satisfies FloatingCardGuideState,
+          }
+        : (currentStep?.id === "note-float" || currentStep?.id === "note-pin") && noteId
         ? {
             card: { kind: "note" as const, id: noteId },
             guide: {
@@ -694,8 +739,8 @@ export function InteractiveGuide({
                 phase: "unpin",
                 title: copy("普通悬浮与桌面置顶", "Floating vs. desktop-pinned"),
                 instruction: copy(
-                  "点击高亮图钉，恢复普通悬浮。详细说明见主窗口指引。",
-                  "Click the highlighted pin to return to normal floating. See the main guide for details.",
+                  "再次点击高亮图钉，让便签悬浮在当前空间的窗口上方。",
+                  "Click the highlighted pin again to float the note above windows in this workspace.",
                 ),
                 } satisfies FloatingCardGuideState,
               }
@@ -942,6 +987,7 @@ export function InteractiveGuide({
     }
     const stateDrivenSteps: GuideStepId[] = [
       "note-add",
+      "note-body",
       "note-add-second",
       "note-reorder",
       "note-group-create",
@@ -1108,10 +1154,20 @@ export function InteractiveGuide({
       return;
     }
 
-    const panelRect = panel.getBoundingClientRect();
-    setGuidePanelPosition(
-      getGuidePanelPosition(targetRect, panelRect, { height: window.innerHeight, width: window.innerWidth }, panelPlacement),
-    );
+    const updatePanelPosition = () => {
+      setGuidePanelPosition(getGuidePanelPosition(
+        targetRect,
+        { width: panel.offsetWidth, height: panel.offsetHeight },
+        { height: window.innerHeight, width: window.innerWidth },
+        panelPlacement,
+      ));
+    };
+    updatePanelPosition();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updatePanelPosition);
+    observer.observe(panel);
+    return () => observer.disconnect();
   }, [currentStep.id, isFloatingCardWindowStep, panelPlacement, targetRect]);
 
   if (!isOpen || !currentStep || typeof document === "undefined") {
@@ -1199,7 +1255,7 @@ export function InteractiveGuide({
             data-guide-step={currentStep.id}
             role="dialog"
             aria-label={copy("Floatem 交互式指引", "Floatem interactive guide")}
-            className={`floatem-dialog paper-scroll fixed z-[200] max-h-[calc(100vh-28px)] w-[min(268px,calc(100vw-28px))] overflow-y-auto rounded-[20px] border border-[#d5c6b4] bg-[#fffaf8] p-3.5 shadow-[0_22px_46px_rgba(61,49,34,0.22)] ${
+            className={`floatem-dialog paper-scroll pointer-events-none fixed z-[200] max-h-[calc(100vh-28px)] w-[min(268px,calc(100vw-28px))] overflow-y-auto rounded-[20px] border border-[#d5c6b4] bg-[#fffaf8] p-3.5 shadow-[0_22px_46px_rgba(61,49,34,0.22)] ${
               isFloatingCardWindowStep || currentStep.id === "settings-overview" ? "hidden" : ""
             }`}
             style={guidePanelPosition ?? panelStyle}
@@ -1242,7 +1298,7 @@ export function InteractiveGuide({
                 type="button"
                 aria-label={copy("退出指引", "Exit guide")}
                 data-tooltip={copy("退出指引", "Exit guide")}
-                className="paper-icon-button inline-flex h-8 w-8 min-h-0 min-w-0 rounded-[11px]"
+                className="paper-icon-button pointer-events-auto inline-flex h-8 w-8 min-h-0 min-w-0 rounded-[11px]"
                 onClick={handleClose}
               >
                 <XIcon size={13} />
@@ -1254,31 +1310,28 @@ export function InteractiveGuide({
             <p className="mt-1.5 text-[11.5px] leading-5 text-[var(--muted)]">
               {currentChapterContent.body}
             </p>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentStep.id}
-                className="mt-3 rounded-[12px] bg-[#fff0eb] px-2.5 py-2 text-[#8f553d]"
-                initial={{ opacity: 0, x: 10, scale: 0.97 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: -8, scale: 0.98 }}
-                transition={{ duration: 0.22 }}
-              >
-                <p className="text-[10px] font-bold leading-4">{currentStep.title}</p>
-                <p className="mt-0.5 text-[10.5px] font-semibold leading-5">
-                  {currentStep.instruction}
-                </p>
-                {currentStep.details?.length ? (
-                  <ul className="mt-1.5 space-y-1 border-t border-[rgba(143,85,61,0.14)] pt-1.5 text-[9.5px] font-semibold leading-4">
-                    {currentStep.details.map((detail) => (
-                      <li key={detail} className="flex gap-1.5">
-                        <span aria-hidden="true" className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[#ff7a59]" />
-                        <span>{detail}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </motion.div>
-            </AnimatePresence>
+            <motion.div
+              key={currentStep.id}
+              className="mt-3 rounded-[12px] bg-[#fff0eb] px-2.5 py-2 text-[#8f553d]"
+              initial={{ opacity: 0, x: 10, scale: 0.97 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              transition={{ duration: 0.22 }}
+            >
+              <p className="text-[10px] font-bold leading-4">{currentStep.title}</p>
+              <p className="mt-0.5 text-[10.5px] font-semibold leading-5">
+                {currentStep.instruction}
+              </p>
+              {currentStep.details?.length ? (
+                <ul className="mt-1.5 space-y-1 border-t border-[rgba(143,85,61,0.14)] pt-1.5 text-[9.5px] font-semibold leading-4">
+                  {currentStep.details.map((detail) => (
+                    <li key={detail} className="flex gap-1.5">
+                      <span aria-hidden="true" className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[#ff7a59]" />
+                      <span>{detail}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </motion.div>
             {!targetRect && currentStep.id !== "settings-overview" ? (
               <motion.div
                 aria-hidden="true"

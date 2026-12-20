@@ -885,32 +885,33 @@ describe("FloatingNoteApp", () => {
 
       expect(shell).toHaveStyle({ width: "500px", minHeight: "360px" });
       expect(scaledContent).toHaveAttribute("data-floating-card-content-scale", "1.190");
-      expect(bridge.resizeFloatingCard).toHaveBeenLastCalledWith({
+      await waitFor(() => expect(bridge.resizeFloatingCard).toHaveBeenLastCalledWith({
         width: 500,
         height: 360,
         anchor: "top",
         horizontalAnchor: "left",
-      });
+      }));
 
       const resizeCallCount = bridge.resizeFloatingCard.mock.calls.length;
       fireEvent.pointerMove(handle, { pointerId: 1, clientX: 420, clientY: 420 });
       expect(shell).toHaveStyle({ width: "420px", minHeight: "420px" });
-      expect(bridge.resizeFloatingCard).toHaveBeenCalledTimes(resizeCallCount + 1);
-      expect(bridge.resizeFloatingCard).toHaveBeenLastCalledWith({
+      await waitFor(() => expect(bridge.resizeFloatingCard).toHaveBeenLastCalledWith({
         width: 420,
         height: 420,
         anchor: "top",
         horizontalAnchor: "left",
-      });
+      }));
+
+      expect(bridge.resizeFloatingCard).toHaveBeenCalledTimes(resizeCallCount + 1);
 
       fireEvent.pointerMove(handle, { pointerId: 1, clientX: 540, clientY: 300 });
       expect(shell).toHaveStyle({ width: "540px", minHeight: "300px" });
-      expect(bridge.resizeFloatingCard).toHaveBeenLastCalledWith({
+      await waitFor(() => expect(bridge.resizeFloatingCard).toHaveBeenLastCalledWith({
         width: 540,
         height: 300,
         anchor: "top",
         horizontalAnchor: "left",
-      });
+      }));
 
       fireEvent.pointerMove(handle, { pointerId: 1, clientX: 100, clientY: 100 });
       expect(shell).toHaveStyle({ width: "420px", minHeight: "300px" });

@@ -1,0 +1,9 @@
+Floatem 1.4.0 (build 103) requires macOS 14.0 or later. Notes, todos, and preferences are stored locally. No sign-in or test account is required.
+
+Suggested review steps
+
+1. Open Floatem from the menu bar. The default Release shortcut, Shift + Space, shows or hides the main window. Create a note and paste enough lines to overflow the body. Use the Extended editor button near the note title, then click the same control again to restore scrolling inside the editor.
+2. Drag a blank part of the note outside the main window and release it. Click Make floating card smaller, then click the small button to restore the card. Try the same with a todo. Drag the bottom-right corner to resize a floating card, then click the note body and continue typing.
+3. Open Help at the upper right of the main window and choose Start interactive guide. The note chapter demonstrates both editor modes. Floating-card practice covers resizing, shrinking, restoring, and scrolling. The app provides English and Simplified Chinese in Settings.
+
+First launch offers launch at login and a language choice. The app requests notification permission when needed after saving a todo reminder or sending a test notification.

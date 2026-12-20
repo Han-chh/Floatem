@@ -1,6 +1,6 @@
 # Floatem
 
-> Current development build: **Floatem 1.1.2 (macOS build 70)**. This release adds rich-text Cut controls and shortcuts to Note editors and keeps every formatting toolbar control on one row. The Windows host remains a developer-preview target rather than part of the current Mac App Store release.
+> Current source release: **Floatem 1.4.0 (macOS build 103)**. Floating notes and todos can shrink to small buttons, and notes support scrolling and extended editor modes. The Windows host remains a developer-preview target. See the [release notes](docs/releases/v1.4.0.md).
 
 Floatem is a lightweight, local-first desktop notes and todos app designed to capture and organize thoughts without interrupting the current workflow. The macOS app can be summoned with a global shortcut, float editable cards above other work, and pin app-owned cards at the desktop level.
 

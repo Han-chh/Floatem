@@ -401,7 +401,7 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
   const formRef = useRef<HTMLFormElement>(null);
   const cardScrollRegionRef = useRef<HTMLDivElement>(null);
   const draftRef = useRef<HTMLTextAreaElement | null>(null);
-  const editInputRef = useRef<HTMLInputElement | null>(null);
+  const editInputRef = useRef<HTMLTextAreaElement | null>(null);
   const previousTimeZoneRef = useRef(timeZone);
   const { bursts, fieldRef, spawnBurst } = useParticleField();
   const sensors = useSensors(
@@ -1045,6 +1045,10 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
     };
   }, [editingTodo]);
 
+  useEffect(() => {
+    if (editingTodo && editInputRef.current) syncTextareaHeight(editInputRef.current);
+  }, [editDraft, editingTodo]);
+
   const replaceDraftSelection = (textarea: HTMLTextAreaElement, text: string) => {
     const selectionStart = textarea.selectionStart ?? textarea.value.length;
     const selectionEnd = textarea.selectionEnd ?? selectionStart;
@@ -1643,15 +1647,21 @@ export function TodoList({ dockZoneTarget = null }: { dockZoneTarget?: DockZoneE
                         <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
                           {t.todos.titleLabel}
                         </span>
-                        <input
+                        <textarea
                           ref={editInputRef}
-                          type="text"
+                          rows={1}
                           aria-label={t.todos.titleLabel}
                           data-guide="todo-edit-title"
                           value={editDraft}
                           onChange={(event) => setEditDraft(event.currentTarget.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                              event.preventDefault();
+                              event.currentTarget.form?.requestSubmit();
+                            }
+                          }}
                           placeholder={t.todos.titlePlaceholder}
-                          className="todo-input-field min-w-0 px-3 py-2.5 type-todo-title text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
+                          className="todo-edit-textarea textarea-reset max-h-[180px] todo-input-field min-w-0 px-3 py-2.5 type-todo-title text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
                         />
                       </label>
 

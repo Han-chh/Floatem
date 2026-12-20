@@ -3,6 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { syncTextareaHeight } from "../../lib/resizeTextarea";
 import { useI18n } from "../../lib/i18n";
 import { resolveTodoAccentColor, resolveTodoGroup, type TodoItem as TodoItemModel } from "../../lib/models";
 import { formatDateKeyInTimeZone, formatTimestampInTimeZone } from "../../lib/timeZoneDate";
@@ -12,6 +13,7 @@ import { useTodosStore } from "../../store/todosStore";
 import { CalendarDaysIcon, CheckIcon, PushPinIcon, SquarePenIcon, Trash2Icon, XIcon } from "../icons/AppIcons";
 import { TodoGroupDialog } from "./TodoGroupDialog";
 import { ReminderPicker } from "./ReminderPicker";
+import { FloatingCardSizeButton, type FloatingCardSizeControl } from "../floating-note/FloatingCardSizeButton";
 
 type TodoItemProps = {
   todo: TodoItemModel;
@@ -77,6 +79,7 @@ type TodoRowBodyProps = {
   selectionMode?: boolean;
   actionVariant?: "delete" | "dock";
   desktopPinned?: boolean;
+  sizeControl?: FloatingCardSizeControl;
   onToggleDesktopPinned?: () => void;
 };
 
@@ -179,6 +182,7 @@ function TodoRowBody({
   actionVariant = "delete",
   desktopPinned = false,
   onToggleDesktopPinned,
+  sizeControl,
 }: TodoRowBodyProps) {
   const { t } = useI18n();
   const [, refreshReminderStatus] = useState(0);
@@ -267,7 +271,7 @@ function TodoRowBody({
         <div className="todo-row-text">
           <div className="relative min-w-0">
             <p
-              className={`wrap-anywhere pr-1 type-todo-title ${
+              className={`todo-card-text wrap-anywhere pr-1 type-todo-title ${
                 todo.done ? "todo-completed-text text-[var(--muted)]" : "text-[var(--dark-text)]"
               }`}
             >
@@ -282,6 +286,7 @@ function TodoRowBody({
         <div className="todo-row-actions">
           {selectionMode ? null : (
             <>
+              {sizeControl && <FloatingCardSizeButton {...sizeControl} />}
               {onToggleDesktopPinned ? (
                 <motion.button
                   type="button"
@@ -412,9 +417,11 @@ export function FloatingTodoItem({
   order,
   onBeginDrag,
   onDock,
+  onContentEdited,
   onToggle,
   desktopPinned = false,
   onToggleDesktopPinned,
+  sizeControl,
   minHeight,
 }: {
   todo: TodoItemModel;
@@ -422,8 +429,10 @@ export function FloatingTodoItem({
   order?: number;
   onBeginDrag: () => void;
   onDock: () => void;
+  onContentEdited?: () => void;
   onToggle: (id: string, nextDone: boolean) => void;
   desktopPinned?: boolean;
+  sizeControl?: FloatingCardSizeControl;
   onToggleDesktopPinned?: () => void;
   minHeight?: number;
 }) {
@@ -527,9 +536,10 @@ export function FloatingTodoItem({
           actionVariant="dock"
           desktopPinned={desktopPinned}
           onToggleDesktopPinned={onToggleDesktopPinned}
+          sizeControl={sizeControl}
         />
       </motion.article>
-      <FloatingTodoEditDialog todo={todo} isOpen={isEditDialogOpen} onClose={() => setIsEditDialogOpen(false)} />
+      <FloatingTodoEditDialog todo={todo} isOpen={isEditDialogOpen} onClose={() => setIsEditDialogOpen(false)} onContentEdited={onContentEdited} />
       <TodoGroupDialog todoId={todo.id} isOpen={isGroupDialogOpen} onClose={() => setIsGroupDialogOpen(false)} />
     </>
   );
@@ -539,17 +549,23 @@ function FloatingTodoEditDialog({
   todo,
   isOpen,
   onClose,
+  onContentEdited,
 }: {
   todo: TodoItemModel;
   isOpen: boolean;
   onClose: () => void;
+  onContentEdited?: () => void;
 }) {
   const { t } = useI18n();
   const updateTodoText = useTodosStore((state) => state.updateTodoText);
   const moveTodosToDate = useTodosStore((state) => state.moveTodosToDate);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const [draft, setDraft] = useState(todo.text);
   const [dateDraft, setDateDraft] = useState(todo.dateKey);
+  useEffect(() => {
+    if (isOpen && inputRef.current) syncTextareaHeight(inputRef.current);
+  }, [draft, isOpen]);
+
   const normalizedDraft = draft.trim();
   const isSaveDisabled =
     normalizedDraft.length === 0 || (normalizedDraft === todo.text.trim() && dateDraft === todo.dateKey);
@@ -574,6 +590,7 @@ function FloatingTodoEditDialog({
 
     if (normalizedDraft !== todo.text.trim()) {
       updateTodoText(todo.id, normalizedDraft);
+      onContentEdited?.();
     }
 
     if (/^\d{4}-\d{2}-\d{2}$/.test(dateDraft) && dateDraft !== todo.dateKey) {
@@ -641,14 +658,20 @@ function FloatingTodoEditDialog({
                 <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
                   {t.todos.titleLabel}
                 </span>
-                <input
+                <textarea
                   ref={inputRef}
-                  type="text"
+                  rows={1}
                   aria-label={t.todos.titleLabel}
                   value={draft}
                   onChange={(event) => setDraft(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   placeholder={t.todos.titlePlaceholder}
-                  className="todo-input-field min-w-0 px-3 py-2.5 type-todo-title text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
+                  className="todo-edit-textarea textarea-reset max-h-[180px] todo-input-field min-w-0 px-3 py-2.5 type-todo-title text-[var(--dark-text)] outline-none placeholder:text-[var(--muted)]"
                 />
               </label>
 

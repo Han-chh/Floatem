@@ -736,6 +736,11 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
                 self?.closeFloatingCardFromBridge(kind: itemKind, id: id)
             }
         }
+        controller.onGuideComplete = { [weak self, weak controller] phase in
+            guard let self, let controller, self.floatingCardWindowControllers[key] === controller,
+                  self.floatingCardGuideStates[key]?["phase"] as? String == phase else { return }
+            self.webViewController.emitFloatingCardGuideCompletion(kind: kind, id: cardID, phase: phase)
+        }
         controller.onRequestDrag = { [weak self] itemKind, id in
             self?.logger.info("[FLT:DOCK] onRequestDrag callback fired kind=\(itemKind, privacy: .public) id=\(id, privacy: .public)")
             Task { @MainActor [weak self] in
@@ -854,7 +859,7 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
 
         controller.setDesktopPinned(pinned)
         if pinned {
-            persistDesktopCard(kind: kind, id: id, frame: controller.currentFrame)
+            persistDesktopCard(kind: kind, id: id, frame: controller.frameForPersistence)
         } else {
             removePersistedDesktopCard(kind: kind, id: id)
         }
@@ -964,98 +969,37 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         }
 
         if controller.isDesktopPinned {
-            let mouseUpEvent = controller.startWindowDrag()
-            controller.restoreWebViewInputAfterDrag(mouseUpEvent: mouseUpEvent)
-            persistDesktopCard(kind: kind, id: id, frame: controller.currentFrame)
+            controller.startWindowDrag { _ in }
             return
         }
 
-        logger.info("[FLT:DOCK] dragStart kind=\(kind, privacy: .public) id=\(id, privacy: .public)")
-        if Self.debugPipeline, activeDragPreviewSession != nil {
-            Self.pipeline.info("dragStart clearingResidualPreview(kind=\(kind, privacy: .public), cardId=\(id, privacy: .public))")
-        }
+        var isInDockZone = false
+        controller.startWindowDrag(onMove: { [weak self] frame in
+            guard let self else { return }
 
-        var previousInDockZone = false
-        var moveCount = 0
-
-        // During drag: detect dock-zone enter/leave for visual feedback.
-        // Uses BOTH cursor-over-panel AND window-overlap detection so the
-        // user gets immediate visual feedback as soon as any part of the
-        // floating window touches the main panel — not just when the cursor
-        // itself enters the panel bounds.
-        controller.onMove = { [weak self] floatingFrame in
-            guard let self else {
-                return
-            }
-
-            moveCount += 1
-            let mouseLoc = NSEvent.mouseLocation
+            let mouse = NSEvent.mouseLocation
             let panelFrame = self.panel.frame
-            let panelVisible = self.panel.isVisible
-
-            let cursorInPanel = panelVisible && panelFrame.contains(mouseLoc)
-            let windowOverlapsPanel = panelVisible && panelFrame.intersects(floatingFrame)
-            let isInDockZone = cursorInPanel || windowOverlapsPanel
-
-            if moveCount <= 3 || isInDockZone || moveCount % 20 == 0 {
-                self.logger.info("[FLT:DOCK] onMove #\(moveCount) floatingFrame=(\(Int(floatingFrame.origin.x)),\(Int(floatingFrame.origin.y)),\(Int(floatingFrame.size.width))x\(Int(floatingFrame.size.height))) panelFrame=(\(Int(panelFrame.origin.x)),\(Int(panelFrame.origin.y)),\(Int(panelFrame.size.width))x\(Int(panelFrame.size.height))) mouse=(\(Int(mouseLoc.x)),\(Int(mouseLoc.y))) panelVisible=\(panelVisible) cursorIn=\(cursorInPanel) overlap=\(windowOverlapsPanel) dockZone=\(isInDockZone)")
-            }
-
-            if isInDockZone {
-                if !previousInDockZone {
-                    self.logger.info("[FLT:DOCK] emitFloatingDockZoneEnter kind=\(kind, privacy: .public) cardID=\(id, privacy: .public)")
-                }
+            let overlapsDock = self.panel.isVisible && (panelFrame.contains(mouse) || panelFrame.intersects(frame))
+            if overlapsDock {
                 self.webViewController.emitFloatingDockZoneEnter(
-                    kind: kind,
-                    cardID: id,
-                    source: "floating",
-                    screenPoint: mouseLoc
+                    kind: kind, cardID: id, source: "floating", screenPoint: mouse
                 )
-            } else if previousInDockZone {
-                self.logger.info("[FLT:DOCK] emitFloatingDockZoneLeave kind=\(kind, privacy: .public) cardID=\(id, privacy: .public)")
+            } else if isInDockZone {
+                self.webViewController.emitFloatingDockZoneLeave(kind: kind, cardID: id)
+            }
+            isInDockZone = overlapsDock
+        }, onEnd: { [weak self, weak controller] releasePoint in
+            guard let self else { return }
+            if isInDockZone {
                 self.webViewController.emitFloatingDockZoneLeave(kind: kind, cardID: id)
             }
 
-            previousInDockZone = isInDockZone
-        }
-
-        let currentEvent = NSApp.currentEvent
-        logger.info("[FLT:DOCK] startWindowDrag currentEvent=\(currentEvent != nil ? "present" : "NIL", privacy: .public)")
-
-        let dragMouseUpEvent = controller.startWindowDrag()
-        logger.info("[FLT:DOCK] performDrag returned after \(moveCount) move events")
-        controller.onMove = nil
-
-        // Clean up dock-zone highlight regardless of where the drag ended.
-        if previousInDockZone {
-            logger.info("[FLT:DOCK] emitFloatingDockZoneLeave (cleanup) kind=\(kind, privacy: .public) cardID=\(id, privacy: .public)")
-            webViewController.emitFloatingDockZoneLeave(kind: kind, cardID: id)
-        }
-
-        // After drag: check if the cursor was released inside the dock zone.
-        let mouseAtRelease = NSEvent.mouseLocation
-        let panelBounds = panel.frame
-        let panelVisible = panel.isVisible
-        let isInside = panelVisible && panelBounds.contains(mouseAtRelease)
-
-        logger.info("[FLT:DOCK] dragEnd releaseCheck panelVisible=\(panelVisible) panelFrame=(\(Int(panelBounds.origin.x)),\(Int(panelBounds.origin.y)),\(Int(panelBounds.size.width))x\(Int(panelBounds.size.height))) mouse=(\(Int(mouseAtRelease.x)),\(Int(mouseAtRelease.y))) isInside=\(isInside)")
-
-        guard isInside else {
-            controller.restoreWebViewInputAfterDrag(mouseUpEvent: dragMouseUpEvent)
-
-            logger.info("[FLT:DOCK] dragEnd NOT inside dock zone — bailing")
-            return
-        }
-
-        logger.info("[FLT:DOCK] dockingStart — removing from dict, emitting state, closing window")
-
-        // Remove from dict → emit state → destroy panel.
-        // State is emitted BEFORE the window is destroyed so the frontend
-        // restores the docked placeholder without any visible gap.
-        // Panel close with explicit handler teardown ensures no zombie
-        // WebView processes linger after repeated undock/dock cycles.
-        destroyFloatingCardPanel(kind: kind, id: id, restoreDockedState: true, controller: controller)
-        logger.info("[FLT:DOCK] floatingWindowDestroyed — docking complete")
+            let key = Self.floatingCardKey(kind: kind, id: id)
+            guard let controller, self.floatingCardWindowControllers[key] === controller,
+                  let releasePoint, !controller.isDesktopPinned, self.panel.isVisible,
+                  self.panel.frame.contains(releasePoint) else { return }
+            self.destroyFloatingCardPanel(kind: kind, id: id, restoreDockedState: true, controller: controller)
+        })
     }
 
     func writeClipboardText(_ text: String) {
@@ -1456,10 +1400,9 @@ final class MainWindowController: NSObject, NSWindowDelegate, FloatemNativeBridg
         }
 
         var resolvedPayload = payload
-        resolvedPayload["size"] = [
-            "width": Double(frame.width),
-            "height": Double(frame.height),
-        ]
+        let savedSize = ["width": Double(frame.width), "height": Double(frame.height)]
+        resolvedPayload["size"] = savedSize
+        resolvedPayload["minimumSize"] = payload["minimumSize"] ?? savedSize
         resolvedPayload["pointerOffset"] = [
             "x": Double(frame.width / 2),
             "y": Double(frame.height / 2),

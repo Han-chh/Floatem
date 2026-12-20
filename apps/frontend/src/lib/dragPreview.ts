@@ -57,6 +57,7 @@ export function buildNoteDragPreviewPayload({
       dotColor: note.dotColor,
       groupId: note.groupId,
       collapsed: note.collapsed,
+      ...(note.extendedEditor ? { extendedEditor: true } : {}),
       content: cloneNoteContent(note.content),
       previewText: note.content.map((node) => Node.string(node)).join("\n").trim(),
       updatedAt: note.updatedAt,

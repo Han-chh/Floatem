@@ -994,7 +994,56 @@
   .note-editor-input::selection,
   .note-editor-input ::selection {
     background: color-mix(in srgb, var(--theme-action-strong) 25%, var(--theme-field-start));
-    color: var(--dark-text);
+  }
+
+  .note-card-body {
+    padding: 0 12px var(--note-body-bottom-inset, 12px);
+  }
+
+  .note-card-body .note-editor-input {
+    --note-editor-min-size: clamp(44px, var(--note-editor-min-height, 0px), var(--note-editor-max-height, 220px));
+    min-height: var(--note-editor-min-size);
+    max-height: var(--note-editor-max-height, 220px);
+  }
+
+  .note-card-body[data-extended-editor] .note-editor-input {
+    --note-editor-min-size: max(44px, var(--note-editor-min-height, 0px));
+    max-height: none;
+    overflow: visible;
+  }
+
+  .note-card .note-title-input {
+    max-height: 86px;
+  }
+
+  .todo-card-text {
+    max-height: var(--todo-text-max-height, 156px);
+    white-space: pre-wrap;
+  }
+
+  .note-card :is(.note-title-input, .note-editor-input),
+  .todo-card-text,
+  .todo-edit-textarea {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+  }
+
+  .paper-icon-button.floating-card-restore {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    border: 0;
+    border-radius: 11px;
+    padding: 0;
+    background: var(--theme-field-start);
+    color: color-mix(in srgb, var(--theme-action-text) 75%, var(--theme-field-start));
+    box-shadow: inset 0 0 0 1px var(--theme-border);
+  }
+
+  .floating-card-restore[data-compact-guide] {
+    box-shadow: inset 0 0 0 2px var(--theme-action-strong);
   }
 
   .note-card-meta {
@@ -1380,16 +1429,8 @@
 .note-card-header {
   transition: padding-bottom 180ms cubic-bezier(0.2, 0, 0, 1);
 }
-[data-testid="floating-card-shell"],
-.floating-card-scaled-content,
-[data-testid="floating-card-shell"] .floating-card-scaled-content > .note-card {
-  transition: min-height 180ms cubic-bezier(0.2, 0, 0, 1);
-}
 @media (prefers-reduced-motion: reduce) {
-  .note-card-header,
-  [data-testid="floating-card-shell"],
-  .floating-card-scaled-content,
-  [data-testid="floating-card-shell"] .floating-card-scaled-content > .note-card {
+  .note-card-header {
     transition: none;
   }
 }

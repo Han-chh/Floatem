@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { PanelShell } from "../../src/components/layout/PanelShell";
@@ -443,7 +443,10 @@ describe("PanelShell", () => {
     const editor = guideNote?.querySelector<HTMLElement>('[data-action="note-rich-editor"]');
     expect(editor).not.toBeNull();
     await user.click(editor as HTMLElement);
-    await user.keyboard("A formatted guide note");
+    // JSDOM lacks the browser's beforeinput editing support in Slate.
+    act(() => useNotesStore.getState().updateCardContent(guideNoteId!, [
+      { type: "paragraph", children: [{ text: "A formatted guide note" }] },
+    ]));
     await waitFor(() => expect(screen.getByText("This is the rich-text toolbar")).toBeInTheDocument());
     expect(guideNote?.querySelector('[data-action="note-rich-toolbar"]')).toBeInTheDocument();
     expect(document.querySelector("[data-guide-highlight]")).toBeInTheDocument();
@@ -454,6 +457,13 @@ describe("PanelShell", () => {
     await user.click(within(guideNote as HTMLElement).getByRole("button", { name: "Collapse formatting toolbar" }));
     await waitFor(() => expect(screen.getByText("Expand the editor toolbar")).toBeInTheDocument());
     await user.click(within(guideNote as HTMLElement).getByRole("button", { name: "Expand formatting toolbar" }));
+    await waitFor(() => expect(screen.getByText("Extend the note editor")).toBeInTheDocument());
+    const heightToggle = within(guideNote as HTMLElement).getByRole("button", { name: "Extended editor" });
+    await user.click(heightToggle);
+    expect(heightToggle).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(screen.getByText("Return to the scrolling editor")).toBeInTheDocument());
+    await user.click(heightToggle);
+    expect(heightToggle).toHaveAttribute("aria-pressed", "false");
     await waitFor(() => expect(screen.getByText("Create another note")).toBeInTheDocument());
   }, 10_000);
 });

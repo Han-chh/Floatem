@@ -1,0 +1,27 @@
+{
+  "version": "1.4.0",
+  "buildNumber": 103,
+  "date": "2026.12.20",
+  "notes": [
+    {
+      "zh": "悬浮便签和待办可一键收成小按钮，再点一下恢复。两种图标各有形状，并随主题换色。",
+      "en": "Turn floating notes and todos into small buttons. Click again to restore them. Notes and todos have distinct icons that match your theme."
+    },
+    {
+      "zh": "便签正文可切换滚动版和加长版。滚动版到达高度上限后在正文内滚动，加长版会随内容增高。",
+      "en": "Switch between scrolling and extended note editors. The scrolling editor keeps a fixed height limit, while the extended editor grows with the note."
+    },
+    {
+      "zh": "修复选中文字时未选部分变黑、退格后文本框不收缩，以及反复拖动悬浮卡后输入焦点丢失的问题。",
+      "en": "Fixed unintended text color changes during selection, editors staying tall after deletion, and lost editing focus after repeated floating-card drags."
+    },
+    {
+      "zh": "中英文交互式指南加入编辑器切换、悬浮卡缩放与收起练习，提示会随实际操作推进。",
+      "en": "The English and Simplified Chinese interactive guide now walks through editor modes and floating-card resizing and compacting. Prompts follow your actions."
+    },
+    {
+      "zh": "macOS 菜单栏使用彩色 Floatem 应用图标。",
+      "en": "The macOS menu bar now displays the full-color Floatem app icon."
+    }
+  ]
+}

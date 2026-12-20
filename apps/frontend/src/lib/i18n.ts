@@ -26,6 +26,8 @@ type MessageCatalog = {
     guideLaunchAtLoginTitle: string;
     removeFromDesktop: string;
     resizeFloatingCard: string;
+    compactFloatingCard: string;
+    restoreFloatingCardSize: string;
     widgetGuideAddBody: string;
     widgetGuideAddTitle: string;
     widgetGuideDone: string;
@@ -114,6 +116,9 @@ type MessageCatalog = {
     editGroup: (name: string) => string;
     editGroupTitle: string;
     editorPlaceholder: string;
+    extendedEditor: string;
+    useExtendedEditor: string;
+    useScrollingEditor: string;
     expandToolbar: string;
     empty: string;
     filterDialogSubtitle: string;
@@ -451,6 +456,8 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       guideLaunchAtLoginTitle: "Handle the startup dialog first",
       removeFromDesktop: "Remove from desktop",
       resizeFloatingCard: "Resize floating card",
+      compactFloatingCard: "Make floating card smaller",
+      restoreFloatingCardSize: "Restore floating card size",
       widgetGuideAddBody: "A desktop-pinned card stays with your desktop instead of floating above your work. Keep Floatem running in the background, and turn on “Open Floatem at login” to restore desktop cards automatically after restarting your Mac.",
       widgetGuideAddTitle: "Keep Floatem running",
       widgetGuideDone: "Got it",
@@ -544,6 +551,9 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       editGroup: (name) => `Edit ${name} group`,
       editGroupTitle: "Edit group",
       editorPlaceholder: "Capture the note while it is fresh...",
+      extendedEditor: "Extended editor",
+      useExtendedEditor: "Use extended editor",
+      useScrollingEditor: "Use scrolling editor",
       expandToolbar: "Expand formatting toolbar",
       empty: "No notes yet. Tap the plus button below to start a new card.",
       filterDialogSubtitle: "Choose which groups stay visible in Notes.",
@@ -880,6 +890,8 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       guideLaunchAtLoginTitle: "请先处理开机启动对话框",
       removeFromDesktop: "取消桌面固定",
       resizeFloatingCard: "调整悬浮卡片大小",
+      compactFloatingCard: "缩小悬浮卡片",
+      restoreFloatingCardSize: "恢复悬浮卡片大小",
       widgetGuideAddBody: "桌面置顶卡片会停留在桌面上，不再悬浮在工作窗口上方。请让 Floatem 在后台运行，并开启“登录时启动 Floatem”，这样重新启动 Mac 后会自动恢复桌面卡片。",
       widgetGuideAddTitle: "需要让 Floatem 保持运行",
       widgetGuideDone: "知道了",
@@ -973,6 +985,9 @@ const messages: Record<AppLanguage, MessageCatalog> = {
       editGroup: (name) => `编辑分组 ${name}`,
       editGroupTitle: "编辑分组",
       editorPlaceholder: "趁灵感还在，赶紧记下来……",
+      extendedEditor: "加长文本框",
+      useExtendedEditor: "切换到加长文本框",
+      useScrollingEditor: "切换到滚动文本框",
       expandToolbar: "展开富文本工具栏",
       empty: "还没有笔记。点击下方加号开始新建卡片。",
       filterDialogSubtitle: "选择在 Notes 主界面中需要显示的分组。",

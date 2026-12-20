@@ -1,6 +1,6 @@
 import type { DragPreviewPayload, FloatingCardScreenPlacement } from "@floatem/native-bridge";
 import { motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Descendant } from "slate";
 import {
@@ -19,7 +19,7 @@ import { useAutoSave } from "../../hooks/useAutoSave";
 import { useTheme } from "../../hooks/useTheme";
 import { FLOATING_CARD_STATE_EVENT } from "../../lib/dragPreview";
 import { useI18n } from "../../lib/i18n";
-import type { FloatingCardGuideState } from "../../lib/nativeBridge";
+import { getFloatemBridge, type FloatingCardGuideState } from "../../lib/nativeBridge";
 import {
   createEmptyNotesDocument,
   createEmptyTodosDocument,
@@ -33,6 +33,7 @@ import { useNotesStore } from "../../store/notesStore";
 import { useTodosStore } from "../../store/todosStore";
 import { FloatingNoteCard, NoteCardPreview } from "../notes/NoteCard";
 import { FloatingTodoItem, TodoItemPreview } from "../todos/TodoItem";
+import { FloatingCardSizeButton } from "./FloatingCardSizeButton";
 
 declare global {
   interface Window {
@@ -48,6 +49,9 @@ const FLOATING_DIALOG_VIEWPORT_SIZE = {
 };
 const FLOATING_DIALOG_GAP_PX = 12;
 const MAX_FLOATING_CARD_CONTENT_SCALE = 1.65;
+const COMPACT_CARD_SIZE = 30;
+const NOTE_BODY_BOTTOM_INSET = 12;
+
 const FLOATING_DIALOG_BACKDROP_SELECTOR = ".floatem-modal-backdrop";
 const EDITABLE_TARGET_SELECTOR = 'input,textarea,select,[contenteditable="true"],[role="textbox"]';
 const FLOATING_CARD_GUIDE_EVENT = "floatem:floating-card-guide";
@@ -91,12 +95,16 @@ export function getFloatingGuidePromptPosition(
 function FloatingCardGuideOverlay({
   guide,
   showLaunchAtLoginDialog,
+  noteCollapsed,
 }: {
   guide: FloatingCardGuideState | null;
   showLaunchAtLoginDialog: boolean;
+  noteCollapsed: boolean;
 }) {
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   const [shellRect, setShellRect] = useState<DOMRect | null>(null);
+  const promptRef = useRef<HTMLElement>(null);
+  const [promptPosition, setPromptPosition] = useState<{ left: number; top: number } | null>(null);
   const isPinTarget = Boolean(
     guide && (guide.phase === "pin" || guide.phase === "unpin") && !showLaunchAtLoginDialog,
   );
@@ -104,7 +112,11 @@ function FloatingCardGuideOverlay({
   const isResizeTarget = guide?.phase === "resize" && !showLaunchAtLoginDialog;
   const isDesktopTarget = guide?.phase === "desktop" && !showLaunchAtLoginDialog;
   const displayTitle = guide?.title;
-  const displayInstruction = guide?.instruction;
+  const { language } = useI18n();
+  const needsUnfold = guide?.phase === "scroll" && noteCollapsed;
+  const displayInstruction = needsUnfold
+    ? (language === "zh-CN" ? "先点击高亮按钮展开正文。" : "Click the highlighted button to unfold the note.")
+    : guide?.instruction;
   // The launch-at-login prompt already explains the required choice. Drawing the
   // floating-card tour above its expanded window creates a second, oversized
   // transparent layer and anchors the tour card below the visible card.
@@ -125,6 +137,10 @@ function FloatingCardGuideOverlay({
           ? '[data-action="floating-card-resize"]'
         : guide?.phase === "close"
         ? '[data-action="dock"]'
+        : guide?.phase === "compact"
+          ? '[data-action="floating-card-compact"]'
+        : guide?.phase === "scroll"
+          ? (needsUnfold ? '[data-action="note-collapse"]' : '[data-action="note-rich-editor"]')
         : '[data-action="desktop-pin"] [data-desktop-pin-indicator]';
     const update = () => {
       const target = document.querySelector<HTMLElement>(selector);
@@ -140,7 +156,33 @@ function FloatingCardGuideOverlay({
       observer.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [guide, isVisible, showLaunchAtLoginDialog]);
+  }, [guide, isVisible, needsUnfold]);
+
+  useLayoutEffect(() => {
+    const prompt = promptRef.current;
+    if (!prompt || !shellRect || !targetRect) return;
+
+    const updatePromptPosition = () => {
+      setPromptPosition(getFloatingGuidePromptPosition(
+        {
+          top: targetRect.top - shellRect.top,
+          bottom: targetRect.bottom - shellRect.top,
+          left: targetRect.left - shellRect.left,
+          right: targetRect.right - shellRect.left,
+          width: targetRect.width,
+          height: targetRect.height,
+        },
+        { height: prompt.offsetHeight, width: prompt.offsetWidth },
+        { height: shellRect.height, width: shellRect.width },
+      ));
+    };
+    updatePromptPosition();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updatePromptPosition);
+    observer.observe(prompt);
+    return () => observer.disconnect();
+  }, [shellRect, targetRect]);
 
   if (!isVisible || !shellRect || typeof document === "undefined") {
     return null;
@@ -192,9 +234,11 @@ function FloatingCardGuideOverlay({
             />
           ) : null}
           <motion.aside
+            ref={promptRef}
             role="dialog"
             aria-label={displayTitle ?? ""}
             data-floating-guide-prompt
+            style={promptPosition && targetRect ? { ...promptPosition, bottom: "auto" } : undefined}
             className="floatem-dialog absolute bottom-2.5 left-2.5 w-[min(184px,calc(100%-20px))] rounded-[12px] border border-[#ffb49e] bg-[#fffaf8] px-2.5 py-1.5 shadow-[0_10px_22px_rgba(61,49,34,0.18)]"
             initial={{ opacity: 0, x: -8, y: 5, scale: 0.96 }}
             animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
@@ -210,7 +254,7 @@ function FloatingCardGuideOverlay({
               />
               <div className="min-w-0">
                 <p className="text-[10px] font-bold leading-4 text-[#8f553d]">{displayTitle}</p>
-                <p className="max-h-12 overflow-hidden whitespace-normal text-[9px] font-semibold leading-4 text-[var(--muted)]">
+                <p data-floating-guide-instruction className="whitespace-normal text-[9px] font-semibold leading-4 text-[var(--muted)]">
                   {displayInstruction}
                 </p>
               </div>
@@ -242,6 +286,23 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+function getMinimumCardSize(payload: DragPreviewPayload | null) {
+  if (!payload) return { width: 1, height: 1 };
+  // A card dragged from the list may inherit the full height of a long note.
+  // Restored windows supply their saved minimum explicitly.
+  return payload.minimumSize ?? {
+    width: payload.size.width,
+    height: Math.min(payload.size.height, payload.kind === "note" ? 420 : 200),
+  };
+}
+
+function getInitialCardSize(payload: DragPreviewPayload | null) {
+  const minimum = getMinimumCardSize(payload);
+  return {
+    width: Math.max(minimum.width, payload?.size.width ?? 1),
+    height: payload?.minimumSize ? Math.max(payload.size.height, minimum.height) : minimum.height,
+  };
+}
 function getFloatingCardContentScale(
   size: { width: number; height: number },
   minimumSize: { width: number; height: number },
@@ -314,7 +375,11 @@ export function FloatingNoteApp() {
   useTheme({ override: hostTheme, syncWithHost: false });
   const initialPayload = readInitialState();
   const [payload, setPayload] = useState<DragPreviewPayload | null>(initialPayload);
-  const [cardSize, setCardSize] = useState(() => initialPayload?.size ?? { width: 1, height: 1 });
+  const [regularCardSize, setRegularCardSize] = useState(() => getInitialCardSize(initialPayload));
+  const [isCompact, setIsCompact] = useState(false);
+  const [noteHeightLimit, setNoteHeightLimit] = useState<number | null>(null);
+  const [usesAutomaticHeight, setUsesAutomaticHeight] = useState(false);
+  const userResizedHeightRef = useRef(false);
   const [frameSize, setFrameSize] = useState(() => initialPayload?.size ?? { width: 1, height: 1 });
   const [isDesktopPinned, setIsDesktopPinned] = useState(() => Boolean(initialPayload?.desktopPinned));
   const [showDesktopBackgroundGuide, setShowDesktopBackgroundGuide] = useState(false);
@@ -326,18 +391,7 @@ export function FloatingNoteApp() {
   );
   const contentRef = useRef<HTMLElement | null>(null);
   const syncedFrameSizeRef = useRef(frameSize);
-  const expandedCardSizeRef = useRef<{ width: number; height: number }>((() => {
-    const minimum = initialPayload?.minimumSize ?? initialPayload?.size ?? { width: 1, height: 1 };
-    const size = initialPayload?.size ?? minimum;
-    return {
-      width: Math.max(size.width, minimum.width),
-      height: Math.max(size.height, minimum.height),
-    };
-  })());
   const initializedCardRef = useRef<string | null>(null);
-  const previousNoteCollapsedRef = useRef(
-    initialPayload?.kind === "note" ? initialPayload.note.collapsed : false,
-  );
   const isDialogOpenRef = useRef(false);
   const lastDialogSideRef = useRef<FloatingDialogSide>("right");
   const completeDockTimerRef = useRef<number | null>(null);
@@ -346,17 +400,32 @@ export function FloatingNoteApp() {
   const dialogStateRequestRef = useRef(0);
   const hasEditableFocusRef = useRef(false);
   const isTextComposingRef = useRef(false);
-  const minimumCardSizeRef = useRef(initialPayload?.minimumSize ?? initialPayload?.size ?? { width: 1, height: 1 });
+  const minimumCardSizeRef = useRef(getMinimumCardSize(initialPayload));
   const resizeSessionRef = useRef<{
+    didResize: boolean;
     pointerId: number;
     startX: number;
     startY: number;
     startWidth: number;
     startHeight: number;
   } | null>(null);
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const noteCards = useNotesStore((state) => state.cards);
   const todoItems = useTodosStore((state) => state.todos);
+  const currentNoteCollapsed = payload?.kind === "note"
+    ? noteCards.find((card) => card.id === payload.note.id)?.collapsed ?? payload.note.collapsed
+    : false;
+  const regularCardHeight = currentNoteCollapsed || usesAutomaticHeight ? 1 : regularCardSize.height;
+  const contentScale = getFloatingCardContentScale(
+    { width: regularCardSize.width, height: regularCardHeight },
+    getMinimumCardSize(payload),
+    currentNoteCollapsed,
+  );
+  const visibleRegularHeight = noteHeightLimit !== null
+    ? Math.min(regularCardHeight, noteHeightLimit * contentScale + NOTE_BODY_BOTTOM_INSET)
+    : regularCardHeight;
+  const cardWidth = isCompact ? COMPACT_CARD_SIZE : regularCardSize.width;
+  const cardHeight = isCompact ? COMPACT_CARD_SIZE : visibleRegularHeight;
 
   useAutoSave();
 
@@ -495,23 +564,15 @@ export function FloatingNoteApp() {
     const cardKey = payload.kind === "note" ? `note:${payload.note.id}` : `todo:${payload.todo.id}`;
     const isInitialPayload = initializedCardRef.current !== cardKey;
     initializedCardRef.current = cardKey;
-    if (isInitialPayload) {
-      // Native previews receive their first payload after React has mounted.
-      // Initialize the folded state without treating it as a user toggle.
-      previousNoteCollapsedRef.current = payload.kind === "note" && payload.note.collapsed;
-    }
     syncedFrameSizeRef.current = payload.size;
-    minimumCardSizeRef.current = payload.minimumSize ?? payload.size;
-    if (isInitialPayload || payload.kind !== "note" || !payload.note.collapsed) {
-      expandedCardSizeRef.current = {
-        width: Math.max(payload.size.width, payload.minimumSize?.width ?? payload.size.width),
-        height: Math.max(payload.size.height, payload.minimumSize?.height ?? payload.size.height),
-      };
+    minimumCardSizeRef.current = getMinimumCardSize(payload);
+    if (isInitialPayload) {
+      setIsCompact(false);
+      setNoteHeightLimit(null);
+      setUsesAutomaticHeight(false);
+      userResizedHeightRef.current = false;
+      setRegularCardSize(getInitialCardSize(payload));
     }
-    setCardSize((current) => ({
-      width: Math.max(payload.size.width, current.width),
-      height: payload.kind === "note" && payload.note.collapsed ? 1 : Math.max(payload.size.height, current.height),
-    }));
     setFrameSize(payload.size);
     setIsDesktopPinned(confirmedDesktopPinRef.current ?? Boolean(payload.desktopPinned));
   }, [payload]);
@@ -531,24 +592,17 @@ export function FloatingNoteApp() {
       animationFrame = null;
       const rect = node.getBoundingClientRect();
       const measuredContentSize = {
-        width: Math.max(cardSize.width, Math.ceil(rect.width || cardSize.width)),
-        height: Math.max(cardSize.height, Math.ceil(rect.height || cardSize.height)),
+        width: Math.max(cardWidth, Math.ceil(rect.width || cardWidth)),
+        height: Math.max(cardHeight, Math.ceil(rect.height || cardHeight)),
       };
       const nextSize = hasOpenDialog
         ? {
             width: Math.max(
               measuredContentSize.width,
-              cardSize.width + FLOATING_DIALOG_GAP_PX + FLOATING_DIALOG_VIEWPORT_SIZE.width,
+              cardWidth + FLOATING_DIALOG_GAP_PX + FLOATING_DIALOG_VIEWPORT_SIZE.width,
             ),
             height: Math.max(measuredContentSize.height, FLOATING_DIALOG_VIEWPORT_SIZE.height),
           }
-        // The user-controlled card size is a minimum, not a clipping boundary.
-        // Titles, rich-text notes, and wrapped todos can all become taller while
-        // they are edited. Mirror the measured card into the native/Web sandbox
-        // frame so new lines grow downward instead of being hidden inside the
-        // fixed-height WebView. When content becomes shorter, the measurement
-        // naturally settles back to cardSize because both wrappers use it as
-        // their min-height.
         : measuredContentSize;
       const lastSize = syncedFrameSizeRef.current;
       const isUnchanged =
@@ -560,13 +614,14 @@ export function FloatingNoteApp() {
 
       syncedFrameSizeRef.current = nextSize;
       setFrameSize(nextSize);
-      const collapsed = payload.kind === "note" &&
-        (noteCards.find((card) => card.id === payload.note.id)?.collapsed ?? payload.note.collapsed);
       void resizeFloatingCard({
         ...nextSize,
         anchor: "top",
         horizontalAnchor: getDialogHorizontalAnchor(lastDialogSideRef.current),
-        ...(collapsed ? { allowBelowMinimum: true } : {}),
+        ...(isCompact ? { compact: true } : {}),
+        ...(isCompact || currentNoteCollapsed || nextSize.height < (payload.minimumSize ?? payload.size).height
+          ? { allowBelowMinimum: true }
+          : {}),
       });
     };
 
@@ -594,7 +649,7 @@ export function FloatingNoteApp() {
         window.cancelAnimationFrame(animationFrame);
       }
     };
-  }, [cardSize, dialogSide, hasOpenDialog, payload]);
+  }, [cardHeight, cardWidth, currentNoteCollapsed, dialogSide, hasOpenDialog, isCompact, payload]);
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -606,7 +661,7 @@ export function FloatingNoteApp() {
       if (isOpen && !isDialogOpenRef.current && payload) {
         const cardRect = contentRef.current?.getBoundingClientRect();
         const cardScreenLeft = Number(window.screenX) + (cardRect?.left ?? 0);
-        const cardWidth = Math.ceil(cardRect?.width || cardSize.width);
+        const measuredWidth = Math.ceil(cardRect?.width || cardWidth);
         const requestId = dialogStateRequestRef.current + 1;
         dialogStateRequestRef.current = requestId;
         lastDialogSideRef.current = "right";
@@ -621,7 +676,7 @@ export function FloatingNoteApp() {
 
             const nextSide =
               chooseFloatingDialogSideFromPlacement(placement) ??
-              chooseFloatingDialogSide(cardScreenLeft, cardWidth);
+              chooseFloatingDialogSide(cardScreenLeft, measuredWidth);
             lastDialogSideRef.current = nextSide;
             setDialogSide(nextSide);
             setHasOpenDialog(true);
@@ -644,7 +699,7 @@ export function FloatingNoteApp() {
     return () => {
       observer.disconnect();
     };
-  }, [cardSize.width, payload]);
+  }, [cardWidth, payload]);
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -653,7 +708,7 @@ export function FloatingNoteApp() {
 
     const html = document.documentElement;
     html.dataset.floatemFloatingDialogSide = dialogSide;
-    html.style.setProperty("--floatem-floating-card-width", `${cardSize.width}px`);
+    html.style.setProperty("--floatem-floating-card-width", `${cardWidth}px`);
     html.style.setProperty("--floatem-floating-dialog-width", `${FLOATING_DIALOG_VIEWPORT_SIZE.width}px`);
     html.style.setProperty("--floatem-floating-dialog-gap", `${FLOATING_DIALOG_GAP_PX}px`);
 
@@ -663,7 +718,7 @@ export function FloatingNoteApp() {
       html.style.removeProperty("--floatem-floating-dialog-width");
       html.style.removeProperty("--floatem-floating-dialog-gap");
     };
-  }, [cardSize.width, dialogSide]);
+  }, [cardWidth, dialogSide]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -672,7 +727,9 @@ export function FloatingNoteApp() {
 
     const handleState = (event: Event) => {
       const detail = (event as CustomEvent<DragPreviewPayload | null>).detail;
-      setPayload(detail ?? window.__FLOATEM_FLOATING_CARD_STATE__ ?? null);
+      const nextPayload = detail ?? window.__FLOATEM_FLOATING_CARD_STATE__ ?? null;
+      // A replay of the same payload must not replace an active editor with its loading preview.
+      setPayload((current) => JSON.stringify(current) === JSON.stringify(nextPayload) ? current : nextPayload);
     };
 
     window.addEventListener(FLOATING_CARD_STATE_EVENT, handleState as EventListener);
@@ -777,37 +834,6 @@ export function FloatingNoteApp() {
     };
   }, [payload]);
 
-  const currentNoteCollapsed = payload?.kind === "note"
-    ? noteCards.find((card) => card.id === payload.note.id)?.collapsed ?? payload.note.collapsed
-    : false;
-
-  useEffect(() => {
-    if (!payload || payload.kind !== "note" || currentNoteCollapsed === previousNoteCollapsedRef.current) {
-      previousNoteCollapsedRef.current = currentNoteCollapsed;
-      return;
-    }
-
-    previousNoteCollapsedRef.current = currentNoteCollapsed;
-
-    if (!currentNoteCollapsed) {
-      const restoredSize = expandedCardSizeRef.current;
-      syncedFrameSizeRef.current = restoredSize;
-      setCardSize(restoredSize);
-      setFrameSize(restoredSize);
-      void resizeFloatingCard({
-        ...restoredSize,
-        anchor: "top",
-        horizontalAnchor: "left",
-      });
-      return;
-    }
-
-    // Release every wrapper's minimum height, then measure the folded header.
-    // The native frame follows that measurement without moving its top edge.
-    expandedCardSizeRef.current = cardSize;
-    setCardSize({ width: cardSize.width, height: 1 });
-  }, [currentNoteCollapsed, payload]);
-
   if (!payload) {
     return <div className="h-screen w-screen bg-transparent" />;
   }
@@ -822,22 +848,31 @@ export function FloatingNoteApp() {
       ? todoItems.find((item) => item.id === payload.todo.id) ?? payload.todo
       : null;
   const isInteractive = hydrationState === "ready" && (payload.kind === "note" ? Boolean(note) : Boolean(todo));
-  const isCollapsedFloatingNote = payload.kind === "note" && Boolean(note?.collapsed);
-  const minimumCardSize = payload.minimumSize ?? payload.size;
-  const contentScale = getFloatingCardContentScale(cardSize, minimumCardSize, isCollapsedFloatingNote);
   const contentSize = {
-    width: cardSize.width / contentScale,
-    height: cardSize.height / contentScale,
+    width: regularCardSize.width / contentScale,
+    height: visibleRegularHeight / contentScale,
   };
   const cardOffsetLeft =
     hasOpenDialog && dialogSide === "left"
       ? FLOATING_DIALOG_VIEWPORT_SIZE.width + FLOATING_DIALOG_GAP_PX
       : 0;
-  const floatingCardCornerRadius = payload.kind === "todo" ? 18 : 28;
-  // frameSize also includes content-driven growth reported by ResizeObserver.
-  // Using cardSize here would resize the host while keeping the composited
-  // surface clipped to the old height, which is the floating-editor bug.
-  const visibleFrameSize = frameSize;
+  const floatingCardCornerRadius = isCompact ? 11 : payload.kind === "todo" ? 18 : 28;
+  const sizeControl = {
+    toggle: () => {
+      setIsCompact(!isCompact);
+      if (isCompact && floatingGuide?.phase === "compact") {
+        void getFloatemBridge().completeFloatingCardGuide?.("compact").catch(() => {});
+      }
+    },
+  };
+  const scrollGuideContent = floatingGuide?.phase === "scroll"
+    ? Array.from({ length: 32 }, (_, index) => ({
+        type: "paragraph" as const,
+        children: [{ text: language === "zh-CN"
+          ? `第 ${index + 1} 行 · 在正文区域滚动，查看更多内容。`
+          : `Line ${index + 1} · Scroll inside the editor to read more.` }],
+      }))
+    : undefined;
 
   const handleDock = () => {
     if (completeDockTimerRef.current !== null) {
@@ -883,6 +918,12 @@ export function FloatingNoteApp() {
     }
   };
 
+  const handleContentEdited = () => {
+    // The launch frame comes from the original card bounds. After an edit,
+    // let the text determine the height unless the user chose a height.
+    if (!userResizedHeightRef.current) setUsesAutomaticHeight(true);
+  };
+
   const updateUserSize = (clientX: number, clientY: number) => {
     const session = resizeSessionRef.current;
     if (!session) return;
@@ -891,18 +932,32 @@ export function FloatingNoteApp() {
     const minimum = minimumCardSizeRef.current;
     const nextSize = {
       width: Math.max(minimum.width, Math.round(session.startWidth + deltaX)),
-      height: Math.max(minimum.height, Math.round(session.startHeight + deltaY)),
+      height: Math.max(Math.min(minimum.height, session.startHeight), Math.round(session.startHeight + deltaY)),
     };
+    session.didResize ||= nextSize.width !== session.startWidth
+      || (!currentNoteCollapsed && nextSize.height !== session.startHeight);
     if (currentNoteCollapsed) {
-      expandedCardSizeRef.current = {
-        ...expandedCardSizeRef.current,
-        width: nextSize.width,
-      };
+      setRegularCardSize((size) => ({ ...size, width: nextSize.width }));
+      return;
     }
-    setCardSize(nextSize);
+    if (nextSize.height !== session.startHeight) {
+      userResizedHeightRef.current = true;
+      setUsesAutomaticHeight(false);
+    }
+    if (usesAutomaticHeight && !userResizedHeightRef.current) {
+      setRegularCardSize((size) => ({ ...size, width: nextSize.width }));
+      return;
+    }
+    setRegularCardSize(nextSize);
+    if (payload.kind === "note") return;
     setFrameSize(nextSize);
     syncedFrameSizeRef.current = nextSize;
-    void resizeFloatingCard({ ...nextSize, anchor: "top", horizontalAnchor: "left" });
+    void resizeFloatingCard({
+      ...nextSize,
+      anchor: "top",
+      horizontalAnchor: "left",
+      ...(nextSize.height < (payload.minimumSize ?? payload.size).height ? { allowBelowMinimum: true } : {}),
+    });
   };
 
   const handleToggleTodo = (id: string, nextDone: boolean) => {
@@ -936,40 +991,63 @@ export function FloatingNoteApp() {
         // resized. The larger native frame is only needed for in-card dialogs.
         // Otherwise it leaves a translucent rectangle after a card shrinks.
         borderRadius: floatingCardCornerRadius,
-        height: visibleFrameSize.height,
-        width: visibleFrameSize.width,
+        height: frameSize.height,
+        width: frameSize.width,
       }}
     >
       <article
         ref={contentRef}
         data-testid="floating-card-shell"
+        data-floating-card-compact={isCompact}
         data-floating-card-dialog-side={hasOpenDialog ? dialogSide : "none"}
         className="relative"
         style={{
-          width: cardSize.width,
-          minHeight: cardSize.height,
+          width: cardWidth,
+          minHeight: cardHeight,
           marginLeft: cardOffsetLeft,
         }}
       >
+        {isCompact && (
+          <div style={{ width: COMPACT_CARD_SIZE, height: COMPACT_CARD_SIZE }}>
+            <FloatingCardSizeButton
+              {...sizeControl}
+              compactKind={payload.kind}
+              guideActive={floatingGuide?.phase === "compact"}
+              onBeginDrag={() => void startFloatingCardDrag(cardReference)}
+            />
+          </div>
+        )}
         <div
+          hidden={isCompact}
           data-testid="floating-card-scaled-content"
           data-floating-card-content-scale={contentScale.toFixed(3)}
           className="floating-card-scaled-content"
           style={{
             width: contentSize.width,
             minHeight: contentSize.height,
-            zoom: contentScale,
-          }}
+            zoom: contentScale === 1 ? undefined : contentScale,
+            "--note-body-bottom-inset": `${NOTE_BODY_BOTTOM_INSET / contentScale}px`,
+            "--todo-text-max-height": `${156 / contentScale}px`,
+          } as CSSProperties}
         >
           {payload.kind === "note" && note && isInteractive ? (
             <FloatingNoteCard
               note={note}
+              onHeightLimitChange={setNoteHeightLimit}
               width={contentSize.width}
               minHeight={contentSize.height}
               onBeginDrag={() => void startFloatingCardDrag(cardReference)}
               onDock={handleDock}
+              onContentEdited={handleContentEdited}
               desktopPinned={isDesktopPinned}
               onToggleDesktopPinned={handleDesktopPinToggle}
+              sizeControl={sizeControl}
+              scrollGuideContent={scrollGuideContent}
+              onGuideScroll={scrollGuideContent ? (event) => {
+                if (event.currentTarget.scrollTop > 0) {
+                  void getFloatemBridge().completeFloatingCardGuide?.("scroll").catch(() => {});
+                }
+              } : undefined}
             />
           ) : payload.kind === "todo" && todo && isInteractive ? (
             <FloatingTodoItem
@@ -979,9 +1057,11 @@ export function FloatingNoteApp() {
               order={payload.order}
               onBeginDrag={() => void startFloatingCardDrag(cardReference)}
               onDock={handleDock}
+              onContentEdited={handleContentEdited}
               onToggle={handleToggleTodo}
               desktopPinned={isDesktopPinned}
               onToggleDesktopPinned={handleDesktopPinToggle}
+              sizeControl={sizeControl}
             />
           ) : payload.kind === "note" ? (
             <div
@@ -1015,7 +1095,7 @@ export function FloatingNoteApp() {
             </div>
           )}
         </div>
-        {!hasOpenDialog ? (
+        {!hasOpenDialog && !isCompact ? (
           <div
             role="separator"
             aria-label={t.common.resizeFloatingCard}
@@ -1023,17 +1103,19 @@ export function FloatingNoteApp() {
             className="absolute bottom-0 right-0 z-40 h-8 w-8 cursor-nwse-resize"
             style={{
               scale: Math.min(contentScale, 1.35),
+              clipPath: "polygon(100% 0, 100% 100%, 0 100%)",
               transformOrigin: "bottom right",
             }}
             onPointerDown={(event) => {
               event.preventDefault();
               event.stopPropagation();
               resizeSessionRef.current = {
+                didResize: false,
                 pointerId: event.pointerId,
                 startX: event.clientX,
                 startY: event.clientY,
-                startWidth: cardSize.width,
-                startHeight: cardSize.height,
+                startWidth: cardWidth,
+                startHeight: frameSize.height,
               };
               event.currentTarget.setPointerCapture?.(event.pointerId);
             }}
@@ -1043,11 +1125,16 @@ export function FloatingNoteApp() {
               updateUserSize(event.clientX, event.clientY);
             }}
             onPointerUp={(event) => {
-              if (resizeSessionRef.current?.pointerId !== event.pointerId) return;
+              const session = resizeSessionRef.current;
+              if (session?.pointerId !== event.pointerId) return;
               updateUserSize(event.clientX, event.clientY);
               resizeSessionRef.current = null;
               event.currentTarget.releasePointerCapture?.(event.pointerId);
+              if (session.didResize && floatingGuide?.phase === "resize") {
+                void getFloatemBridge().completeFloatingCardGuide?.("resize").catch(() => {});
+              }
             }}
+            onLostPointerCapture={() => { resizeSessionRef.current = null; }}
           />
         ) : null}
         {showDesktopBackgroundGuide && typeof document !== "undefined"
@@ -1094,8 +1181,9 @@ export function FloatingNoteApp() {
             )
           : null}
         <FloatingCardGuideOverlay
-          guide={floatingGuide}
+          guide={isCompact ? null : floatingGuide}
           showLaunchAtLoginDialog={showDesktopBackgroundGuide}
+          noteCollapsed={currentNoteCollapsed}
         />
       </article>
     </main>

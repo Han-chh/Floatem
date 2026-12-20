@@ -55,6 +55,7 @@ export type FloatingCardResize = DragPreviewSize & {
   anchor?: "top" | "bottom";
   horizontalAnchor?: "left" | "right";
   allowBelowMinimum?: boolean;
+  compact?: boolean;
 };
 
 export type DragPreviewPointerOffset = {
@@ -86,6 +87,7 @@ export type NoteDragPreviewCard = {
   dotColor: string;
   groupId: string | null;
   collapsed: boolean;
+  extendedEditor?: boolean;
   content: unknown[];
   previewText: string;
   updatedAt: number;

@@ -35,6 +35,7 @@ export type NoteCard = {
   dotColor: string;
   groupId: string | null;
   collapsed: boolean;
+  extendedEditor?: boolean;
   content: Descendant[];
   createdAt: number;
   updatedAt: number;
@@ -396,6 +397,7 @@ export function createNoteCard(overrides: Partial<NoteCard> = {}): NoteCard {
     dotColor: normalizeColor(overrides.dotColor, DEFAULT_UNGROUPED_NOTE_COLOR),
     groupId: isNonEmptyString(overrides.groupId) ? overrides.groupId.trim() : null,
     collapsed: typeof overrides.collapsed === "boolean" ? overrides.collapsed : false,
+    ...(overrides.extendedEditor === true ? { extendedEditor: true } : {}),
     content: cloneNoteContent(overrides.content),
     createdAt,
     updatedAt: typeof overrides.updatedAt === "number" ? overrides.updatedAt : createdAt,
@@ -495,6 +497,7 @@ export function normalizeNoteCard(value: unknown): NoteCard {
     dotColor: normalizeColor(candidate.dotColor, DEFAULT_UNGROUPED_NOTE_COLOR),
     groupId: isNonEmptyString(candidate.groupId) ? candidate.groupId.trim() : null,
     collapsed: typeof candidate.collapsed === "boolean" ? candidate.collapsed : false,
+    ...(candidate.extendedEditor === true ? { extendedEditor: true } : {}),
     content: cloneNoteContent(candidate.content),
     createdAt,
     updatedAt: typeof candidate.updatedAt === "number" ? candidate.updatedAt : createdAt,

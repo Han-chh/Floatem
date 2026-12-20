@@ -2,6 +2,14 @@
 
 All notable repository changes are recorded here. Historical entries describe the behavior of their named release and are not statements of current platform support.
 
+## 1.4.0 (Build 103)
+
+- Turn floating notes and todos into small buttons. Click again to restore them. Notes and todos have distinct icons that match your theme.
+- Switch between scrolling and extended note editors. The scrolling editor keeps a fixed height limit, while the extended editor grows with the note.
+- Fixed unintended text color changes during selection, editors staying tall after deletion, and lost editing focus after repeated floating-card drags.
+- The English and Simplified Chinese interactive guide now walks through editor modes and floating-card resizing and compacting. Prompts follow your actions.
+- The macOS menu bar now displays the full-color Floatem app icon.
+
 ## 1.1.1 (Build 69)
 
 - Fixed floating Note and Todo windows so multiline content grows downward without clipping or overlapping the card header.

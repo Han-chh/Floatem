@@ -51,6 +51,7 @@ export type TextColorPanelCloseDetail = {
 
 export type FloatemNativeBridge = HostBridge<RawLoadAllResult, NotesDocument, TodosDocument, Partial<AppSettings>> & {
   clearFloatingCardGuides?: () => Promise<void>;
+  completeFloatingCardGuide?: (phase: "compact" | "resize" | "scroll") => Promise<void>;
   getBackgroundActivityStatus?: () => Promise<BackgroundActivityStatus>;
   getSystemLanguage?: () => Promise<AppLanguage>;
   getSystemLanguageInfo?: () => Promise<SystemLanguageInfo>;
@@ -72,9 +73,15 @@ export type SystemLanguageInfo = {
 
 export type FloatingCardGuideState = {
   instruction: string;
-  phase: "pin" | "unpin" | "close" | "drag" | "resize" | "desktop";
+  phase: "pin" | "unpin" | "close" | "drag" | "resize" | "desktop" | "compact" | "scroll";
   title: string;
 };
+
+export type FloatingCardGuideCompletion = FloatingCardReference & {
+  phase: "compact" | "resize" | "scroll";
+};
+
+export const FLOATING_CARD_GUIDE_COMPLETED_EVENT = "floatem:floating-card-guide-completed";
 
 export type BackgroundActivityStatus = {
   activationEpoch: number;

@@ -1,3 +1,4 @@
+import type { UIEventHandler } from "react";
 import { createEditor, Editor as SlateEditor, Range, Transforms } from "slate";
 import { HistoryEditor, withHistory } from "slate-history";
 import type { Descendant } from "slate";
@@ -34,6 +35,7 @@ type EditorProps = {
   onChange: (value: Descendant[]) => void;
   instantToolbar?: boolean;
   attachedToolbar?: boolean;
+  onScroll?: UIEventHandler<HTMLDivElement>;
   noteId?: string;
 };
 
@@ -72,7 +74,7 @@ function renderLeaf(props: RenderLeafProps) {
   );
 }
 
-export function Editor({ content, onChange, instantToolbar = false, attachedToolbar = false, noteId }: EditorProps) {
+export function Editor({ content, onChange, instantToolbar = false, attachedToolbar = false, noteId, onScroll }: EditorProps) {
   const { t } = useI18n();
   const [editor] = useState(() => withColorMark(withHistory(withReact(createEditor()))));
   const [initialValue] = useState(() => cloneNoteContent(content));
@@ -358,6 +360,7 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
         />
         <Editable
           data-action="note-rich-editor"
+          onScroll={onScroll}
           onDOMBeforeInput={(event) => {
             const inputEvent = event as InputEvent;
 
@@ -478,6 +481,8 @@ export function Editor({ content, onChange, instantToolbar = false, attachedTool
             }
           }}
           className={attachedToolbar ? ATTACHED_NOTE_EDITOR_INPUT_CLASS : NOTE_EDITOR_INPUT_CLASS}
+          // Slate sets an inline minimum from the placeholder in empty editors.
+          style={attachedToolbar ? { minHeight: "var(--note-editor-min-size, 44px)" } : undefined}
           placeholder={t.notes.editorPlaceholder}
           renderElement={renderElement}
           renderLeaf={renderLeaf}

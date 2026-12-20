@@ -229,6 +229,15 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
         )
     }
 
+    func emitFloatingCardGuideCompletion(kind: String, id: String, phase: String) {
+        let detail = ["kind": kind, "id": id, "phase": phase]
+        guard let data = try? JSONSerialization.data(withJSONObject: detail),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript(
+            "window.dispatchEvent(new CustomEvent('floatem:floating-card-guide-completed', { detail: \(json) }));"
+        )
+    }
+
     func emitFloatingCardsState(
         noteIDs: [String],
         pinnedNoteIDs: [String] = [],

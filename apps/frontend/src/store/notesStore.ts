@@ -28,6 +28,7 @@ type NotesState = {
   updateGroup: (id: string, input: Pick<NoteGroup, "name" | "color">) => boolean;
   deleteGroup: (id: string) => void;
   toggleCollapsed: (id: string) => void;
+  toggleExtendedEditor: (id: string) => void;
   moveCard: (activeId: string, overId: string) => void;
   moveCardToIndex: (activeId: string, insertionIndex: number, visibleCardIds?: string[]) => void;
   setFloatingCardIds: (ids: string[]) => void;
@@ -255,6 +256,15 @@ export const useNotesStore = create<NotesState>()(
             : card,
         ),
       }));
+    },
+    toggleExtendedEditor: (id) => {
+      set((state) => {
+        const cards = updateCardById(state.cards, id, (card) => ({
+          ...card,
+          extendedEditor: !card.extendedEditor,
+        }));
+        return cards === state.cards ? state : { cards };
+      });
     },
     toggleCollapsed: (id) => {
       set((state) => {

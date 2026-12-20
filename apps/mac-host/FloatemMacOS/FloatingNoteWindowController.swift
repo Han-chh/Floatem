@@ -28,6 +28,9 @@ struct FloatingGuideDeliveryGate {
 final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScriptMessageHandler, NSWindowDelegate {
     private nonisolated static let diagnostics = Logger(subsystem: "com.floatem.floating", category: "Dock")
     private nonisolated static let lifecycle = Logger(subsystem: "com.floatem.floating", category: "Lifecycle")
+    private static let globalOverlayPanelLevel = NSWindow.Level(
+        rawValue: MainWindowController.overlayPanelLevel.rawValue + 1
+    )
     private static let interactiveInputPanelLevel = NSWindow.Level.floating
     private static let textCompositionPanelLevel = NSWindow.Level.normal
 
@@ -136,7 +139,11 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
             anchor: String(size?.anchor ?? "top"),
             horizontalAnchor: String(size?.horizontalAnchor ?? "left"),
             allowBelowMinimum: Boolean(size?.allowBelowMinimum),
+            compact: Boolean(size?.compact),
           });
+        },
+        completeFloatingCardGuide(phase) {
+          return send("completeFloatingCardGuide", { phase });
         },
         getFloatingCardScreenPlacement() {
           return send("getFloatingCardScreenPlacement");
@@ -204,13 +211,14 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
     let cardKind: String
     let cardID: String
     var onClose: ((String, String) -> Void)?
+    var onGuideComplete: ((String) -> Void)?
     var onRequestDrag: ((String, String) -> Void)?
     var onSetDesktopPinned: ((String, String, Bool) throws -> [String: Any])?
     var onRequestDesktopWidget: ((String, String) throws -> [String: Any])?
     var onRemoveDesktopWidgetAssociation: ((String, String) throws -> Void)?
     var onGetDesktopWidgetState: ((String, String) throws -> [String: Any])?
     var onFrameChange: ((NSRect) -> Void)?
-    var onMove: ((NSRect) -> Void)?
+    private var onMove: ((NSRect) -> Void)?
     var onLoadAllData: (() throws -> [String: Any])?
     var onSaveNotes: ((Any) throws -> Void)?
     var onSaveTodos: ((Any) throws -> Void)?
@@ -241,10 +249,15 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
     private var isEditableInputActive = false
     private var isTextCompositionActive = false
     private var minimumContentSize = NSSize(width: 1, height: 1)
+    private var sizeBeforeCompacting: NSSize?
     private var guideDeliveryGate = FloatingGuideDeliveryGate()
     private var pendingGuideState: [String: Any]?
     private var pendingTheme: String?
     private var pendingPayload: Any?
+    private var windowDragEventMonitor: Any?
+    private var windowDragWatchdog: Timer?
+    private var windowDragReleasePending = false
+    private var onWindowDragEnd: ((NSPoint?) -> Void)?
     private var pendingShowFrame: NSRect?
     private(set) var isDesktopPinned = false
 
@@ -374,6 +387,12 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         panel?.frame ?? .zero
     }
 
+    var frameForPersistence: NSRect {
+        let frame = currentFrame
+        guard let size = sizeBeforeCompacting else { return frame }
+        return NSRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height)
+    }
+
     var usesDesktopCardPanel: Bool {
         panel is DesktopCardPanel
     }
@@ -419,7 +438,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         moveDragPreview(frame: frame, visible: true)
         isDragPreview = false
         panel.ignoresMouseEvents = false
-        onFrameChange?(panel.frame)
+        onFrameChange?(frameForPersistence)
         focusWindow()
     }
 
@@ -463,6 +482,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
             Self.lifecycle.info("destroyPanelStart(cardId=\(self.cardID, privacy: .public))")
         }
 
+        finishWindowDrag(at: nil)
+
         // 1. Break callbacks FIRST — they capture weak self but we nil
         //    them explicitly so no accidental re-entry during teardown.
         onMove = nil
@@ -473,6 +494,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         onRemoveDesktopWidgetAssociation = nil
         onGetDesktopWidgetState = nil
         onFrameChange = nil
+        onGuideComplete = nil
         onLoadAllData = nil
         onSaveNotes = nil
         onSaveTodos = nil
@@ -550,102 +572,72 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         isTextCompositionActive = false
     }
 
-    func startWindowDrag() -> NSEvent? {
-        // NSPanel.performDrag(with:) does not work for borderless
-        // NSPanels — it returns immediately with 0 move events.
-        // Instead, implement a manual event-tracking loop that
-        // reads mouse drag events and moves the panel frame.
+    func startWindowDrag(onMove: ((NSRect) -> Void)? = nil, onEnd: @escaping (NSPoint?) -> Void) {
+        guard !isDestroyed, let panel, panel.isVisible,
+              NSEvent.pressedMouseButtons & 1 != 0, windowDragEventMonitor == nil else { return }
+
         let initialMouse = NSEvent.mouseLocation
-        guard !isDestroyed, NSEvent.pressedMouseButtons & 1 != 0, let panel else {
-            return nil
-        }
-
-        focusWebView()
         let initialOrigin = panel.frame.origin
-        let eventMask: NSEvent.EventTypeMask = [.leftMouseDragged, .leftMouseUp]
+        self.onMove = onMove
+        onWindowDragEnd = onEnd
 
-        Self.diagnostics.info("startWindowDrag manual tracking initialMouse=(\(Int(initialMouse.x)),\(Int(initialMouse.y))) initialOrigin=(\(Int(initialOrigin.x)),\(Int(initialOrigin.y)))")
+        // Observe the drag without taking mouse events out of AppKit's queue.
+        // WKWebView must receive the original release to clear its pressed state.
+        windowDragEventMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDragged, .leftMouseUp]
+        ) { [weak self, weak panel] event in
+            guard let self, let panel, self.panel === panel,
+                  event.windowNumber == panel.windowNumber else { return event }
 
-        var mouseUpEvent: NSEvent?
-
-        while !isDestroyed && panel.isVisible {
-            guard let event = NSApp.nextEvent(
-                matching: eventMask,
-                until: Date(timeIntervalSinceNow: 0.05),
-                inMode: .eventTracking,
-                dequeue: true
-            ) else {
-                if NSEvent.pressedMouseButtons & 1 == 0 { break }
-                continue
+            let currentMouse = NSEvent.mouseLocation
+            if event.type == .leftMouseUp {
+                self.finishWindowDrag(at: currentMouse)
+            } else {
+                panel.setFrameOrigin(NSPoint(
+                    x: initialOrigin.x + currentMouse.x - initialMouse.x,
+                    y: initialOrigin.y + currentMouse.y - initialMouse.y
+                ))
             }
-
-            switch event.type {
-            case .leftMouseUp:
-                mouseUpEvent = event
-                Self.diagnostics.info("startWindowDrag manual tracking ended on mouseUp")
-                break
-            case .leftMouseDragged:
-                // Use current screen-space mouse position for delta.
-                let currentMouse = NSEvent.mouseLocation
-                let deltaX = currentMouse.x - initialMouse.x
-                let deltaY = currentMouse.y - initialMouse.y
-                let newOrigin = NSPoint(
-                    x: initialOrigin.x + deltaX,
-                    y: initialOrigin.y + deltaY
-                )
-                panel.setFrameOrigin(newOrigin)
-            default:
-                break
-            }
-
-            // Exit after processing the mouseUp case above.
-            if mouseUpEvent != nil {
-                break
-            }
+            return event
         }
 
-        return mouseUpEvent
-    }
-
-    func restoreWebViewInputAfterDrag(mouseUpEvent: NSEvent?) {
-        guard !isDestroyed else {
+        guard windowDragEventMonitor != nil else {
+            finishWindowDrag(at: nil)
             return
         }
-
-        // The manual drag loop consumes mouseUp before WKWebView sees it.
-        // Make the floating panel/web view key again before replaying the
-        // release so WebKit does not require a focus-only click before the
-        // next pointerDown can start another drag.
-        focusWebView()
-
-        guard let panel else { return }
-        // Deliver the consumed release to this panel now. Posting it at the
-        // queue tail can put an old mouseUp behind the next mouseDown.
-        if let release = NSEvent.mouseEvent(
-            with: .leftMouseUp,
-            location: panel.convertPoint(fromScreen: NSEvent.mouseLocation),
-            modifierFlags: mouseUpEvent?.modifierFlags ?? [],
-            timestamp: mouseUpEvent?.timestamp ?? ProcessInfo.processInfo.systemUptime,
-            windowNumber: panel.windowNumber, context: nil,
-            eventNumber: mouseUpEvent?.eventNumber ?? 0, clickCount: 1, pressure: 0
-        ) {
-            panel.sendEvent(release)
+        let watchdog = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let released = NSEvent.pressedMouseButtons & 1 == 0
+                if released && self.windowDragReleasePending {
+                    self.finishWindowDrag(at: nil)
+                } else {
+                    self.windowDragReleasePending = released
+                }
+            }
         }
-        refreshPointerAppearance()
+        windowDragWatchdog = watchdog
+        RunLoop.main.add(watchdog, forMode: .common)
     }
 
-    private func refreshPointerAppearance() {
-        guard let panel, panel.isKeyWindow, panel.isVisible else { return }
-        panel.invalidateCursorRects(for: webView)
-        if let moved = NSEvent.mouseEvent(
-            with: .mouseMoved,
-            location: panel.convertPoint(fromScreen: NSEvent.mouseLocation),
-            modifierFlags: NSEvent.modifierFlags,
-            timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: panel.windowNumber, context: nil,
-            eventNumber: 0, clickCount: 0, pressure: 0
-        ) {
-            panel.sendEvent(moved)
+    private func finishWindowDrag(at releasePoint: NSPoint?) {
+        guard let onWindowDragEnd else { return }
+        if let windowDragEventMonitor {
+            NSEvent.removeMonitor(windowDragEventMonitor)
+        }
+        windowDragEventMonitor = nil
+        windowDragWatchdog?.invalidate()
+        windowDragWatchdog = nil
+        windowDragReleasePending = false
+        self.onWindowDragEnd = nil
+        onMove = nil
+
+        DispatchQueue.main.async { [weak self] in
+            if let self, !self.isDestroyed, self.windowDragEventMonitor == nil, let panel = self.panel {
+                panel.invalidateCursorRects(for: self.webView)
+                self.onFrameChange?(self.frameForPersistence)
+            }
+            onWindowDragEnd(releasePoint)
         }
     }
 
@@ -674,7 +666,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         height: CGFloat,
         anchor: String = "top",
         horizontalAnchor: String = "left",
-        allowBelowMinimum: Bool = false
+        allowBelowMinimum: Bool = false,
+        compact: Bool = false
     ) {
         guard !isDestroyed, let panel, width > 0, height > 0 else {
             return
@@ -683,6 +676,11 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         let nextWidth = allowBelowMinimum ? width.rounded(.up) : max(width.rounded(.up), minimumContentSize.width)
         let nextHeight = allowBelowMinimum ? height.rounded(.up) : max(height.rounded(.up), minimumContentSize.height)
         let currentFrame = panel.frame
+        let wasCompact = sizeBeforeCompacting != nil
+        sizeBeforeCompacting = compact ? (sizeBeforeCompacting ?? currentFrame.size) : nil
+        if compact != wasCompact, let contentView = panel.contentView {
+            applyCornerMask(to: contentView)
+        }
 
         guard abs(currentFrame.width - nextWidth) >= 1 || abs(currentFrame.height - nextHeight) >= 1 else {
             return
@@ -710,10 +708,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
             display: true
         )
         pendingShowFrame = nextFrame
-        if !isDragPreview {
-            panel.orderFrontRegardless()
-        }
-        onFrameChange?(nextFrame)
+        onFrameChange?(frameForPersistence)
     }
 
     private func currentScreenPlacement() -> [String: Any]? {
@@ -800,6 +795,14 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         NSApp.activate(ignoringOtherApps: true)
         panel.orderFrontRegardless()
         panel.makeKey()
+        ensureWebViewFirstResponder(in: panel)
+    }
+
+    private func ensureWebViewFirstResponder(in panel: NSPanel) {
+        if let view = panel.firstResponder as? NSView,
+           view === webView || view.isDescendant(of: webView) {
+            return
+        }
         panel.makeFirstResponder(webView)
     }
 
@@ -808,9 +811,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         panel.animationBehavior = .none
         panel.isFloatingPanel = true
         panel.collectionBehavior = MainWindowController.overlayCollectionBehavior
-        panel.level = NSWindow.Level(
-            rawValue: MainWindowController.overlayPanelLevel.rawValue + 1
-        )
+        panel.level = Self.globalOverlayPanelLevel
     }
 
     private func configurePanelForDesktop() {
@@ -838,6 +839,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         inactiveOpacityWorkItem?.cancel()
         inactiveOpacityWorkItem = nil
         isDimmed = false
+        finishWindowDrag(at: nil)
         let frame = oldPanel.frame
         let wasVisible = oldPanel.isVisible
         let alphaValue = oldPanel.alphaValue
@@ -906,7 +908,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         }
         if !pinned && isContentReady {
             panel.makeKey()
-            panel.makeFirstResponder(webView)
+            ensureWebViewFirstResponder(in: panel)
 
             // Changing from the desktop-icon level to an overlay level is
             // committed asynchronously by WindowServer. Reassert the same
@@ -926,44 +928,25 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
                 panel.alphaValue = 1
                 panel.orderFrontRegardless()
                 panel.makeKey()
-                panel.makeFirstResponder(self.webView)
+                self.ensureWebViewFirstResponder(in: panel)
             }
         }
     }
 
-    private func configurePanelForInteractiveInput() {
-        panel?.level = Self.interactiveInputPanelLevel
-    }
-
-    private func configurePanelForTextComposition() {
-        panel?.level = Self.textCompositionPanelLevel
-    }
-
     private func updatePanelPresentationForCurrentInteraction() {
-        guard let panel, panel.isVisible else {
-            return
-        }
+        guard let panel, panel.isVisible, !isDesktopPinned else { return }
 
-        if isDesktopPinned {
-            configurePanelForDesktop()
-            panel.orderFrontRegardless()
-            return
-        }
-
+        let nextLevel: NSWindow.Level
         if isTextCompositionActive {
-            configurePanelForTextComposition()
-            panel.orderFrontRegardless()
-            return
+            nextLevel = Self.textCompositionPanelLevel
+        } else if isEditableInputActive {
+            nextLevel = Self.interactiveInputPanelLevel
+        } else {
+            nextLevel = Self.globalOverlayPanelLevel
         }
 
-        if isEditableInputActive {
-            configurePanelForInteractiveInput()
-            panel.orderFrontRegardless()
-            return
-        }
-
-        configurePanelForGlobalOverlay()
-        panel.orderFrontRegardless()
+        guard panel.level != nextLevel else { return }
+        panel.level = nextLevel
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -1129,8 +1112,16 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
                 height: CGFloat(height),
                 anchor: params["anchor"] as? String ?? "top",
                 horizontalAnchor: params["horizontalAnchor"] as? String ?? "left",
-                allowBelowMinimum: params["allowBelowMinimum"] as? Bool ?? false
+                allowBelowMinimum: params["allowBelowMinimum"] as? Bool ?? false,
+                compact: params["compact"] as? Bool ?? false
             )
+            resolveBridgeRequest(id: requestID, ok: true, result: NSNull())
+        case "completeFloatingCardGuide":
+            if let phase = params["phase"] as? String,
+               phase == pendingGuideState?["phase"] as? String,
+               ["compact", "resize", "scroll"].contains(phase) {
+                onGuideComplete?(phase)
+            }
             resolveBridgeRequest(id: requestID, ok: true, result: NSNull())
         case "getFloatingCardScreenPlacement":
             resolveBridgeRequest(id: requestID, ok: true, result: currentScreenPlacement() ?? NSNull())
@@ -1148,8 +1139,8 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
 
     func windowDidBecomeKey(_ notification: Notification) {
         if !isDestroyed, !isDragPreview, let panel {
-            panel.makeFirstResponder(webView)
-            refreshPointerAppearance()
+            ensureWebViewFirstResponder(in: panel)
+            panel.invalidateCursorRects(for: webView)
         }
         updateFocusOpacity()
     }
@@ -1200,7 +1191,9 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
         let f = panel.frame
         Self.diagnostics.info("windowDidMove frame=(\(Int(f.origin.x)),\(Int(f.origin.y)),\(Int(f.size.width))x\(Int(f.size.height))) onMove=\(self.onMove != nil)")
         onMove?(panel.frame)
-        onFrameChange?(panel.frame)
+        if windowDragEventMonitor == nil {
+            onFrameChange?(frameForPersistence)
+        }
     }
 
     private func loadFrontend() {
@@ -1303,7 +1296,7 @@ final class FloatingNoteWindowController: NSObject, WKNavigationDelegate, WKScri
     }
 
     private func applyCornerMask(to contentView: NSView) {
-        let radius: CGFloat = cardKind == "todo" ? 18 : 28
+        let radius: CGFloat = sizeBeforeCompacting != nil ? 11 : (cardKind == "todo" ? 18 : 28)
 
         [contentView.layer, webView.layer].forEach { layer in
             layer?.cornerRadius = radius

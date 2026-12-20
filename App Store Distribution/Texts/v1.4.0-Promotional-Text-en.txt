@@ -1,0 +1,1 @@
+Shrink floating notes and todos to small buttons, then click to restore them. Switch between scrolling and extended note editors.
