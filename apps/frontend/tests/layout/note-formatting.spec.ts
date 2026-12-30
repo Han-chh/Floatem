@@ -147,3 +147,31 @@ test("todos draft supports Cmd+A, Cmd+C, and Cmd+V as plain-text shortcuts", asy
   await page.keyboard.press("Meta+V");
   await expect(draft).toHaveValue("Ship docs");
 });
+
+test("note editors show a text cursor while clicking and dragging to select text", async ({ page }) => {
+  await boot(page);
+  await page.getByRole("button", { name: "Add note" }).click();
+
+  const card = page.getByTestId("note-card").first();
+  const title = card.getByRole("textbox").first();
+  const editor = card.locator('[data-action="note-rich-editor"]');
+  await editor.fill("Text selection stays inside the note");
+  const text = editor.getByText("Text selection stays inside the note");
+
+  await expect(card).toHaveCSS("cursor", "grab");
+  await expect(title).toHaveCSS("cursor", "text");
+  await expect(editor).toHaveCSS("cursor", "text");
+  await expect(text).toHaveCSS("cursor", "text");
+
+  const box = await text.boundingBox();
+  expect(box).not.toBeNull();
+  const start = { x: box!.x + 1, y: box!.y + box!.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await expect(text).toHaveCSS("cursor", "text");
+  await page.mouse.move(start.x + box!.width / 2, start.y, { steps: 5 });
+  await page.mouse.up();
+
+  await expect(editor).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().length)).toBeGreaterThan(0);
+});

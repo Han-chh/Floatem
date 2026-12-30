@@ -917,6 +917,10 @@
     user-select: text;
   }
 
+  .note-card .note-editor-input[contenteditable="true"] {
+    cursor: text;
+  }
+
   :is(.note-card-input, .todo-input-field) {
     border: 1px solid color-mix(in srgb, var(--theme-border) 58%, transparent);
     border-radius: 10px;

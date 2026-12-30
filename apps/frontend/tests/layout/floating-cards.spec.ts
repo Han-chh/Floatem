@@ -52,6 +52,7 @@ test("preserves unselected rich text and restores a button-sized floating note",
   const verifySelection = async () => {
     const untouched = editor.getByText("Keep this color");
     await expect(untouched).toHaveCSS("color", "rgb(49, 88, 189)");
+    await expect(untouched).toHaveCSS("cursor", "text");
 
     await editor.focus();
     const before = await untouched.screenshot({ animations: "disabled" });
