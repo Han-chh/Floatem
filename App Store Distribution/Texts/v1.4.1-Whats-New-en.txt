@@ -1,0 +1,1 @@
+Fixed an issue where the note editor could show a grab cursor and lose the insertion caret after you selected or entered text in a browser and returned to Floatem.

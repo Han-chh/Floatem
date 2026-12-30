@@ -2,6 +2,10 @@
 
 All notable repository changes are recorded here. Historical entries describe the behavior of their named release and are not statements of current platform support.
 
+## 1.4.1 (Build 104)
+
+- Fixed an issue where the note editor could show a grab cursor and lose the insertion caret after you selected or entered text in a browser and returned to Floatem.
+
 ## 1.4.0 (Build 103)
 
 - Turn floating notes and todos into small buttons. Click again to restore them. Notes and todos have distinct icons that match your theme.

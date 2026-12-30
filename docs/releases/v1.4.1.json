@@ -1,0 +1,11 @@
+{
+  "version": "1.4.1",
+  "buildNumber": 104,
+  "date": "2026.12.30",
+  "notes": [
+    {
+      "zh": "修复在浏览器中选中文字或输入后切回 Floatem 时，便签正文错误显示抓手、插入符消失的问题。",
+      "en": "Fixed an issue where the note editor could show a grab cursor and lose the insertion caret after you selected or entered text in a browser and returned to Floatem."
+    }
+  ]
+}

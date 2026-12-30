@@ -1,0 +1,7 @@
+Floatem 1.4.1 (build 104) requires macOS 14.0 or later. Notes and todos are stored locally. No sign-in or test account is required.
+
+1. Open Floatem from the menu bar. The default Release shortcut, Shift + Space, shows or hides the main window. Add a note and enter a few words in its body.
+2. In a browser window behind Floatem, select some page text or click a text field and type. Click directly in the Floatem note body. The pointer over the body is an I-beam, the insertion caret blinks, and typing inserts text at the caret.
+3. Drag a blank area of the note out of the main window to make it a floating card. Repeat the browser-to-editor steps with the floating card.
+
+Floatem requests notification permission when needed for todo reminders or a test notification. The note editing steps do not require that permission.
